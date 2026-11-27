@@ -7,6 +7,8 @@
 - [l1_bank_conflict](./memory_optimization/l1_bank_conflict)：演示在 MTE1 带宽受限的场景下，通过解决 L1 的 bank 冲突问题，减少 MTE1 的搬运时间，从而提升整体性能。
 - [slide_window_adaptive_template](./memory_optimization/slide_window_adaptive_template)：演示在带宽受限的场景下，通过提高数据搬运效率来提升整体性能。
 - [scale_cache](./memory_optimization/scale_cache)：演示当单次搬运数据量不足、无法充分发挥带宽性能时，如何利用L1缓存的剩余空间，提前加载并缓存后续所需的Scale数据。解决因数据量过小导致的带宽利用率下降问题。
+- [reg_data_movement](./memory_optimization/reg_data_movement)：基于 Vector Function 寄存器编程模型（`__simd_vf__`），整理典型寄存器数据搬运场景的选型指南与示例。
+- [transpose_batch_matmul](./memory_optimization/transpose_batch_matmul)：演示带转置的批量矩阵乘法（TransposeBatchMatMul）访存优化实现与结果校验流程。
 
 ## [指令优化方法](./instruction_optimization)
 - [n_buffer](./instruction_optimization/n_buffer)：演示如何使用 nBuffer（多区块缓存）编程模型在 NPU 上实现搬运计算流水并行。
@@ -23,4 +25,6 @@
 - [vector_function](./hardware_features/vector_function)：演示 Vector Function 编程概念，通过 GeLU 对比展示 VF 能力。
 - [hif8](./hardware_features/hif8)：演示 HiFloat8（HIF8）量化数据类型及相关样例实现。
 - [cv_datapath](./hardware_features/cv_datapath)：演示 Ascend 950 CV（Cube-Vector）数据通路特性（分离 / GM 中转 / UB 直通）。
+- [simd_vf_constraints](./hardware_features/simd_vf_constraints)：整理并演示 SIMD Vector Function（VF）常见编程约束、推荐路径与可运行样例。
 - [mem_bandwidth](./hardware_features/mem_bandwidth)：测量 NPU 访存带宽，覆盖纯读、读写拷贝、读+计算+写三种数据流，通过成对扫描 UB tile 大小与 buffer 数观察带宽随搬运粒度与缓冲深度的变化。
+- [pcie_through](./hardware_features/pcie_through)：演示 PCIe Through 零拷贝数据搬运优化特性，支持 Device 与 Host 内存直接互访计算。
