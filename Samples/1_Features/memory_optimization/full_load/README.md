@@ -173,7 +173,7 @@ python3 profile_matmul.py 64 256 9000
 ```
 打印如下执行结果，证明样例性能测试成功。
 ```shell
-[Profile Breakdowm]
+[Profile Breakdown]
 +-----------+------------+---------+------------+----------+----------+-------------+----------------+
 | candidate | kernel(us) | mac(us) | scalar(us) | mte1(us) | mte2(us) | fixpipe(us) | icache_miss(%) |
 +===========+============+=========+============+==========+==========+=============+================+
@@ -182,7 +182,7 @@ python3 profile_matmul.py 64 256 9000
 ```
 与相同规模下的基础 MatMul 算子开启 double-buffer对比：
 ```shell
-[Profile Breakdowm]
+[Profile Breakdown]
 +-----------+------------+---------+------------+----------+----------+-------------+----------------+
 | candidate | kernel(us) | mac(us) | scalar(us) | mte1(us) | mte2(us) | fixpipe(us) | icache_miss(%) |
 +===========+============+=========+============+==========+==========+=============+================+
