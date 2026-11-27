@@ -436,7 +436,19 @@ cmake --build build --target simt_histogram_3_advanced_tuning
 ./build/Samples/2_Performance/simt_histogram_story/simt_histogram_3_advanced_tuning
 ```
 
-每个可执行文件启动后会自动调用 `gen_data.py --output <exe_dir>` 生成输入和 golden，再执行 kernel 并校验输出。
+构建时会调用 `gen_data.py`，在可执行文件同级的 `data/` 目录生成输入和 golden，四个 case 共用同一份数据。
+运行时从可执行文件所在目录的 `data/` 加载数据，然后执行 kernel 并校验输出，不依赖当前工作目录。
+数据路径通过 Linux 的 `/proc/self/exe` 定位；经符号链接启动时，也使用实际可执行文件所在目录。
+
+安装完整构建产物时，生成的数据会随可执行文件一起安装：
+
+```bash
+cmake --install build --prefix build_out
+./build_out/2_Performance/simt_histogram_story/simt_histogram_0_serial_scalar
+```
+
+搬迁安装产物时请保留可执行文件与 `data/` 的相对位置。若需重新生成数据，可在安装目录运行
+`python3 gen_data.py --output data`；运行样例本身不会重新生成或覆盖数据。
 
 ## 什么时候使用这种模式
 

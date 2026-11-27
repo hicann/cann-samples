@@ -12,6 +12,8 @@
 #define SIMT_HISTOGRAM_STORY_SAMPLE_COMMON_H_
 
 #include <cstdint>
+#include <limits.h>
+#include <unistd.h>
 #include <fstream>
 #include <iostream>
 #include <sstream>
@@ -23,14 +25,14 @@
 #include "acl/acl_rt.h"
 
 #define CHECK_RET(cond, return_expr) \
-    do {                             \
-        if (!(cond)) {               \
-            return_expr;             \
-        }                            \
+    do { \
+        if (!(cond)) { \
+            return_expr; \
+        } \
     } while (0)
 
-#define LOG_PRINT(message, ...)         \
-    do {                                \
+#define LOG_PRINT(message, ...) \
+    do { \
         printf(message, ##__VA_ARGS__); \
     } while (0)
 
@@ -49,7 +51,7 @@ constexpr int32_t WARP_SIZE = 32;
 constexpr int32_t MAX_ERROR_ELEM_NUM = 20;
 
 enum class HistogramDataCase {
-    UNIFORM = 0,  // 均匀分布
+    UNIFORM = 0, // 均匀分布
 };
 
 using LaunchKernelFunc = void (*)(uint32_t blocks, aclrtStream stream, XType* x, XType* min, XType* max, OutType* y,
@@ -99,14 +101,13 @@ inline int CompareHistogram(const std::string& name, const OutType* actual, cons
     for (size_t i = 0; i < golden.size(); ++i) {
         if (actual[i] != golden[i]) {
             if (errorCount < MAX_ERROR_ELEM_NUM) {
-                std::cout << name << " mismatch index " << i << ", expected " << golden[i] << ", actual "
-                          << actual[i] << std::endl;
+                std::cout << name << " mismatch index " << i << ", expected " << golden[i] << ", actual " << actual[i]
+                          << std::endl;
             }
             ++errorCount;
         }
     }
-    float precision = golden.empty() ? 100.0f
-                                     : static_cast<float>(golden.size() - errorCount) / golden.size() * 100.0f;
+    float precision = golden.empty() ? 100.0f : static_cast<float>(golden.size() - errorCount) / golden.size() * 100.0f;
     std::cout << name << " precision " << precision << "%, errors " << errorCount << std::endl;
     return errorCount;
 }
@@ -145,10 +146,17 @@ inline int LoadHistogramData(std::vector<XType>& x, std::vector<XType>& min, std
                              std::vector<OutType>& golden)
 {
     try {
-        ReadBin(DATA_DIR "/input/x.bin", x);
-        ReadBin(DATA_DIR "/input/min.bin", min);
-        ReadBin(DATA_DIR "/input/max.bin", max);
-        ReadBin(DATA_DIR "/output/golden.bin", golden);
+        char path[PATH_MAX];
+        ssize_t length = readlink("/proc/self/exe", path, sizeof(path));
+        if (length <= 0 || static_cast<size_t>(length) >= sizeof(path)) {
+            throw std::runtime_error("Can not resolve executable path: /proc/self/exe");
+        }
+        const std::string exePath(path, static_cast<size_t>(length));
+        const std::string dataDir = exePath.substr(0, exePath.find_last_of('/')) + "/data";
+        ReadBin(dataDir + "/input/x.bin", x);
+        ReadBin(dataDir + "/input/min.bin", min);
+        ReadBin(dataDir + "/input/max.bin", max);
+        ReadBin(dataDir + "/output/golden.bin", golden);
         CheckSize("x", x, INPUT_ELEMS);
         CheckSize("min", min, 1);
         CheckSize("max", max, 1);
@@ -161,9 +169,9 @@ inline int LoadHistogramData(std::vector<XType>& x, std::vector<XType>& min, std
 }
 
 // 分配设备内存并拷贝输入数据
-inline aclError AllocAndCopyH2D(
-    const std::vector<XType>& x, const std::vector<XType>& min, const std::vector<XType>& max, size_t xBytes,
-    size_t scalarBytes, size_t outputBytes, XType*& dx, XType*& dMin, XType*& dMax, OutType*& dOut)
+inline aclError AllocAndCopyH2D(const std::vector<XType>& x, const std::vector<XType>& min,
+                                const std::vector<XType>& max, size_t xBytes, size_t scalarBytes, size_t outputBytes,
+                                XType*& dx, XType*& dMin, XType*& dMax, OutType*& dOut)
 {
     aclError ret;
     ret = aclrtMalloc(reinterpret_cast<void**>(&dx), xBytes, ACL_MEM_MALLOC_HUGE_FIRST);
@@ -201,8 +209,8 @@ inline int RunSample(LaunchKernelFunc launchKernel, const std::string& sampleNam
     std::vector<XType> min;
     std::vector<XType> max;
     std::vector<OutType> golden;
-    CHECK_RET(LoadHistogramData(x, min, max, golden) == 0,
-              aclrtDestroyStream(stream); aclrtResetDevice(deviceId); aclFinalize(); return 1);
+    CHECK_RET(LoadHistogramData(x, min, max, golden) == 0, aclrtDestroyStream(stream); aclrtResetDevice(deviceId);
+              aclFinalize(); return 1);
 
     const size_t xBytes = static_cast<size_t>(INPUT_ELEMS) * sizeof(XType);
     const size_t scalarBytes = sizeof(XType);

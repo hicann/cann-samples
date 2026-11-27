@@ -43,7 +43,6 @@ function(add_histogram_case SRC_FILE ENABLE_SIMT)
     set(TARGET_NAME "simt_histogram_${TARGET_NAME}")
     add_executable(${TARGET_NAME} ${SRC_FILE})
     target_include_directories(${TARGET_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
-    target_compile_definitions(${TARGET_NAME} PRIVATE DATA_DIR="${HISTOGRAM_DATA_DIR}")
     set(COMPILE_OPTS "$<$<COMPILE_LANGUAGE:ASC>:--npu-arch=${NPU_ARCH}>"
                      "$<$<COMPILE_LANGUAGE:ASC>:-O3>")
     if(ENABLE_SIMT)
@@ -68,5 +67,8 @@ install(TARGETS ${INSTALL_TARGETS}
     RUNTIME DESTINATION 2_Performance/simt_histogram_story
 )
 install(FILES scripts/gen_data.py
+    DESTINATION 2_Performance/simt_histogram_story
+)
+install(DIRECTORY "${HISTOGRAM_DATA_DIR}"
     DESTINATION 2_Performance/simt_histogram_story
 )
