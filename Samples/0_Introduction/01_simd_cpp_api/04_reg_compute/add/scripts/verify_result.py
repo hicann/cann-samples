@@ -8,9 +8,10 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # ----------------------------------------------------------------------------------------------------------
 
+import os
 import sys
-import numpy as np
 
+import numpy as np
 
 RELATIVE_TOL = 1e-4
 ABSOLUTE_TOL = 1e-5
@@ -18,14 +19,17 @@ ERROR_TOL = 1e-4
 
 
 def verify_result(output, golden):
+    output_size = os.path.getsize(output)
+    golden_size = os.path.getsize(golden)
+    itemsize = np.dtype(np.float32).itemsize
+    if output_size == 0 or output_size != golden_size or output_size % itemsize != 0:
+        raise ValueError("result files must be nonempty, equal-sized and dtype-aligned")
     output = np.fromfile(output, dtype=np.float32).reshape(-1)
     golden = np.fromfile(golden, dtype=np.float32).reshape(-1)
     print("output:", output[0:10], output[-10:])
     print("golden:", golden[0:10], golden[-10:])
-    different_element_results = np.isclose(
-        output, golden, rtol=RELATIVE_TOL, atol=ABSOLUTE_TOL, equal_nan=True
-    )
-    different_element_indexes = np.where(different_element_results == False)[0]
+    different_element_results = np.isclose(output, golden, rtol=RELATIVE_TOL, atol=ABSOLUTE_TOL, equal_nan=True)
+    different_element_indexes = np.where(~different_element_results)[0]
     for index, real_index in enumerate(different_element_indexes):
         golden_data = golden[real_index]
         output_data = output[real_index]
