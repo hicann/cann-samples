@@ -24,3 +24,15 @@ RegBase 编程模型入门文档，无可执行代码。从 MemBase 写法的搬
 
 ## [custom_op_in_graph](./99_system/custom_op_in_graph)
 算子框架适配层（Plugin）开发示例。演示如何将第三方框架（如 ONNX、TensorFlow）的算子映射为昇腾平台支持的算子，包含属性解析、图改写、算子映射等进阶用法，是打通自定义算子从前端框架到 Ascend 硬件执行的关键环节。
+
+---
+
+## 按编程模型与硬件体系分类目录（独立 README / 脚本构建）
+
+除上述基础示例外，本目录还按编程模型收录了以下 5 大分类子目录（各自目录内提供独立构建脚本与说明文档，未全部纳入顶层 `CMakeLists.txt`）：
+
+- [01_simd_cpp_api](./01_simd_cpp_api)：SIMD C++ 高级/基础 API 专题样例（涵盖 Vector Add、Matmul、融合算子及 Reg Compute）。
+- [02_simd_c_api](./02_simd_c_api)：SIMD C 语言风格接口专题样例。
+- [03_simt_api](./03_simt_api)：SIMT（单指令多线程）编程模型入门专题样例。
+- [04_aicpu](./04_aicpu)：AI CPU 算子开发入门与宿主/端侧协同样例。
+- [05_simd_simt_hybrid](./05_simd_simt_hybrid)：SIMD 与 SIMT 混合协同编程进阶样例。
