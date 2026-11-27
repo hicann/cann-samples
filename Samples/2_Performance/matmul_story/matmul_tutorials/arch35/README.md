@@ -73,6 +73,9 @@ python3 gen_data.py 256 256 256
 
 # 2) 运行某个 Step（示例：Step 2）
 ./matmul_tutorial_mxfp4_swat 256 256 256
+
+# 3) 精度结果校验
+python3 verify_result.py 256 256
 ```
 
 ## 相关文档
