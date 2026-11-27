@@ -15,8 +15,10 @@ matmul_recipes/
 └── examples/
     ├── quant_matmul_mxfp4/           # MXFP4 量化矩阵乘样例
     │   ├── README.md
-    │   ├── quant_matmul_mxfp4_swat.cpp
-    │   ├── quant_matmul_mxfp4_a_full_load.cpp
+    │   ├── quant_matmul_mxfp4_a_full_load.asc
+    │   ├── quant_matmul_mxfp4_swat.asc
+    │   ├── quant_matmul_mxfp4_swat_4_buffer.asc
+    │   ├── quant_matmul_mxfp4_swat_weight_nz.asc
     │   └── scripts/
     │       ├── gen_data.py
     │       ├── verify_result.py
@@ -32,7 +34,12 @@ matmul_recipes/
     │       ├── gen_data_tc.py
     │       ├── gen_data_kc.py
     │       └── verify_result.py
+    ├── quant_matmul_int8/            # INT8 量化矩阵乘样例
+    │   ├── README.md
+    │   └── quant_matmul_int8.asc
     ├── matmul_a16w16/                # A16W16 非量化矩阵乘样例
+    │   └── README.md
+    ├── matmul_a32w32/                # A32W32 非量化矩阵乘样例
     │   └── README.md
     └── weight_quant_matmul_mxfp8fp4/ # MXFP8FP4 量化矩阵乘样例
         ├── README.md
@@ -47,8 +54,10 @@ matmul_recipes/
 
 | 样例 | 数据类型 | 说明 |
 |------|----------|------|
-| [matmul_a16w16](examples/matmul_a16w16/README.md) | Float16 | A16W16 非量化矩阵乘 |
-| [quant_matmul_mxfp4](examples/quant_matmul_mxfp4/README.md) | MXFP4 | 4 位浮点量化矩阵乘，包含 SWAT 与 A 全载两种实现 |
+| [matmul_a16w16](examples/matmul_a16w16/README.md) | Float16 | A16W16 非量化矩阵乘（StreamK / SWAT） |
+| [matmul_a32w32](examples/matmul_a32w32/README.md) | Float32 | A32W32 非量化矩阵乘（StreamK / SWAT） |
+| [quant_matmul_int8](examples/quant_matmul_int8/README.md) | INT8 | INT8 量化矩阵乘样例 |
+| [quant_matmul_mxfp4](examples/quant_matmul_mxfp4/README.md) | MXFP4 | 4 位浮点量化矩阵乘，包含 SWAT、4-Buffer、Weight NZ 与 A 全载实现 |
 | [quant_matmul_mxfp8](examples/quant_matmul_mxfp8/README.md) | MXFP8 | 8 位浮点量化矩阵乘，包含 SWAT、K-Tail Stepwise Copyout 与 A 全载实现 |
 | [quant_matmul_hifp8](examples/quant_matmul_hifp8/README.md) | HiFloat8（hifp8） | HiFloat8 输入、BF16 输出；PERTENSOR（`quant_matmul_hifp8_tt`）、PER_CHANNEL（`quant_matmul_hifp8_tc`）、PER_TOKEN+PER_CHANNEL MIX 架构（`quant_matmul_hifp8_kc`），见目录内 README |
 | [weight_quant_matmul_mxfp8fp4](examples/weight_quant_matmul_mxfp8fp4/README.md) | MXFP8 + MXFP4 | MXFP8FP4 量化矩阵乘 |
