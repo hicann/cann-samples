@@ -28,6 +28,8 @@ def verify_result(m, n):
     output = np.fromfile("./output/npu_out.bin", dtype=DATA_TYPE)
     golden = np.fromfile("./output/cpu_output.bin", dtype=DATA_TYPE)
 
+    if output.size == 0 or golden.size == 0:
+        raise ValueError("output or golden file is empty")
     if output.size != golden.size:
         raise ValueError("npu output size != cpu output size")
 
@@ -37,7 +39,12 @@ def verify_result(m, n):
     print("\ncpu golden:\n", golden_tensor)
     print("npu output:\n", npu_output_tensor)
 
-    return torch.allclose(golden_tensor, npu_output_tensor, rtol=ERROR_TOL, atol=ERROR_TOL, equal_nan=True)
+    # 校验两份张量均为有限数值并关闭 equal_nan，防止双 NaN 假通过
+    if not torch.isfinite(golden_tensor).all() or not torch.isfinite(npu_output_tensor).all():
+        print("[ERROR] Non-finite (NaN/Inf) value found in tensors.")
+        return False
+
+    return torch.allclose(golden_tensor, npu_output_tensor, rtol=ERROR_TOL, atol=ERROR_TOL, equal_nan=False)
 
 
 if __name__ == "__main__":
