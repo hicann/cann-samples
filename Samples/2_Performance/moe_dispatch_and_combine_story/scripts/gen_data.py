@@ -16,7 +16,6 @@ import os
 import shutil
 import tempfile
 from enum import Enum
-from math import ceil
 from pathlib import Path
 from typing import Callable
 from multiprocessing.managers import ListProxy
@@ -26,7 +25,7 @@ import torch
 import torch.distributed as dist
 import torch.multiprocessing as mp
 
-OP_EXE_DIR = Path('.').resolve()
+OP_EXE_DIR = Path(".").resolve()
 INPUT_DIR = "input"
 GOLDEN_DIR = "golden"
 OUTPUT_DIR = "output"
@@ -46,16 +45,12 @@ def remove_previous_case() -> None:
 
 def gen_output_dir(world_size: int) -> None:
     for chip_id in range(world_size):
-        output_dir = OP_EXE_DIR / OUTPUT_DIR / f'chip_{chip_id}'
+        output_dir = OP_EXE_DIR / OUTPUT_DIR / f"chip_{chip_id}"
         output_dir.mkdir(parents=True, exist_ok=True)
 
 
 def _resolve_tensor_dir(chip_id: int, category: IOCategory) -> Path:
-    io_dir = (
-        INPUT_DIR
-        if category == IOCategory.INPUTS
-        else GOLDEN_DIR
-    )
+    io_dir = INPUT_DIR if category == IOCategory.INPUTS else GOLDEN_DIR
     return OP_EXE_DIR / io_dir / f"chip_{chip_id}"
 
 
@@ -151,7 +146,9 @@ def _round_mantissa(values: np.ndarray, round_mode: str = "rint") -> np.ndarray:
     if round_mode in ("rint", "even"):
         return np.rint(values)
     if round_mode in ("round", "nearest"):
-        return np.sign(values) * np.floor(np.abs(values) + np.array([0.5], dtype=values.dtype))
+        return np.sign(values) * np.floor(
+            np.abs(values) + np.array([0.5], dtype=values.dtype)
+        )
     if round_mode == "floor":
         return np.floor(values)
     if round_mode == "ceil":
@@ -199,9 +196,12 @@ def _calculate_shared_exp(fp_array: np.ndarray, scale_axis: int) -> np.ndarray:
     element_emax = 15  # for float8_e5m2
 
     fp_abs_max = np.max(np.abs(fp_array), axis=scale_axis, keepdims=True)
-    share_exp = np.floor(
-        np.log2(fp_abs_max.astype(np.float32) + fp32_min_normal * (fp_abs_max == 0))
-    ) - element_emax
+    share_exp = (
+        np.floor(
+            np.log2(fp_abs_max.astype(np.float32) + fp32_min_normal * (fp_abs_max == 0))
+        )
+        - element_emax
+    )
     share_exp[fp_abs_max == 0] = -float("inf")
     return share_exp
 
@@ -212,7 +212,7 @@ def _quantize_to_float8_e5m2(
     exp_bits = 5
     mantissa_bits = 2
 
-    scaled = fp_array / (2 ** share_exp)
+    scaled = fp_array / (2**share_exp)
     private_exp = np.floor(
         np.log2(np.abs(scaled.astype(np.float32)) + (scaled == 0))
     ).astype(fp_array.dtype, copy=False)
@@ -220,9 +220,9 @@ def _quantize_to_float8_e5m2(
     min_exp = -(2 ** (exp_bits - 1)) + 2
     private_exp = private_exp.clip(min=min_exp)
 
-    scaled = scaled / (2 ** private_exp) * (2 ** mantissa_bits)
+    scaled = scaled / (2**private_exp) * (2**mantissa_bits)
     scaled = _round_mantissa(scaled, round_mode)
-    return scaled / (2 ** mantissa_bits) * (2 ** private_exp)
+    return scaled / (2**mantissa_bits) * (2**private_exp)
 
 
 def _pad_to_even_length(array: np.ndarray, axis: int) -> np.ndarray:
@@ -231,7 +231,7 @@ def _pad_to_even_length(array: np.ndarray, axis: int) -> np.ndarray:
 
     pad_width = [(0, 0)] * array.ndim
     pad_width[axis] = (0, 1)
-    return np.pad(array, pad_width, mode="constant", constant_values=2 ** -127)
+    return np.pad(array, pad_width, mode="constant", constant_values=2**-127)
 
 
 def mx_quantize_e5m2(
@@ -246,10 +246,12 @@ def mx_quantize_e5m2(
         raise TypeError(f"不支持的输入类型: {fp_array.dtype.name}")
 
     axis = fp_array.ndim + axis if axis < 0 else axis
-    fp_array, original_shape, padded_shape = _reshape_to_blocks(fp_array, axis, block_size)
+    fp_array, original_shape, padded_shape = _reshape_to_blocks(
+        fp_array, axis, block_size
+    )
 
     share_exp = _calculate_shared_exp(fp_array, scale_axis=axis + 1)
-    scale_emax = 2 ** 7 - 1
+    scale_emax = 2**7 - 1
     share_exp[share_exp > scale_emax] = np.nan
     share_exp[share_exp < -scale_emax] = -scale_emax
 
@@ -260,8 +262,10 @@ def mx_quantize_e5m2(
     if elements.dtype.name == "bfloat16":
         elements = elements.astype(np.float32, copy=False)
 
-    scales = (2 ** share_exp)
-    scales = _pad_to_even_length(scales, axis=axis).astype(_numpy_float8_e8m0(), copy=False)
+    scales = 2**share_exp
+    scales = _pad_to_even_length(scales, axis=axis).astype(
+        _numpy_float8_e8m0(), copy=False
+    )
     elements = elements.astype(_numpy_float8_e5m2(), copy=False)
     return scales, elements
 
@@ -386,7 +390,10 @@ def gen_dst_expert_indices_per_chip(
     bs: int, k: int, world_size: int, num_experts: int
 ) -> list[torch.Tensor]:
     def gen_balanced_dst_expert_indices(round_idx: int) -> torch.Tensor:
-        return torch.arange(round_idx, round_idx + num_experts, dtype=torch.int32) % num_experts
+        return (
+            torch.arange(round_idx, round_idx + num_experts, dtype=torch.int32)
+            % num_experts
+        )
 
     flat = torch.cat(
         [
@@ -415,7 +422,9 @@ def dispatch(
     expert_recv_info_type: int,
     dispatch_outputs: ListProxy,
 ) -> None:
-    dist.init_process_group("gloo", rank=rank, world_size=world_size, init_method=init_method)
+    dist.init_process_group(
+        "gloo", rank=rank, world_size=world_size, init_method=init_method
+    )
     print(f"[dispatch][rank={rank}] process group ready", flush=True)
 
     local_tokens_raw = tokens_per_chip[rank]
@@ -467,7 +476,8 @@ def dispatch(
     recv_splits = recv_token_count.tolist()
 
     recv_tokens = local_tokens_to_send.new_empty((total_recv_token_count, feat_dim))
-    dynamic_scales_ele_per_token = ((feat_dim + 31) // 32) if quant_mode == 4 else 1
+    # MX scales include an extra byte when the number of 32-element blocks is odd.
+    dynamic_scales_ele_per_token = local_dynamic_scales.size(1)
     recv_dynamic_scales = local_dynamic_scales.new_empty(
         (total_recv_token_count, dynamic_scales_ele_per_token)
     )
@@ -508,10 +518,14 @@ def dispatch(
     recv_dynamic_scales = recv_dynamic_scales[output_indices]
     recv_src_info = recv_src_info[output_indices]
 
-    recv_prefix_count = torch.bincount(
-        recv_src_info[:, 0] + recv_dst_local_expert_indices * world_size,
-        minlength=experts_per_rank * world_size,
-    ).cumsum(dim=0).to(torch.int32)
+    recv_prefix_count = (
+        torch.bincount(
+            recv_src_info[:, 0] + recv_dst_local_expert_indices * world_size,
+            minlength=experts_per_rank * world_size,
+        )
+        .cumsum(dim=0)
+        .to(torch.int32)
+    )
 
     recv_token_count_per_expert = torch.bincount(
         recv_dst_local_expert_indices, minlength=experts_per_rank
@@ -535,10 +549,12 @@ def dispatch(
     dist.destroy_process_group()
     print(f"[dispatch][rank={rank}] process group destroyed", flush=True)
 
-def comm_quant_round_trip(
-        comm_quant_mode: int, tensor: torch.Tensor, token_dtype: torch.dtype,  
-) -> torch.Tensor:
 
+def comm_quant_round_trip(
+    comm_quant_mode: int,
+    tensor: torch.Tensor,
+    token_dtype: torch.dtype,
+) -> torch.Tensor:
     def comm_quant(tensor: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
         quant_dtype = torch.int8 if comm_quant_mode == 2 else torch.int16
         quant_dtype_max = 127.0 if comm_quant_mode == 2 else 2047.0
@@ -546,35 +562,48 @@ def comm_quant_round_trip(
         blocks = tensor.view(-1, element_per_block).to(torch.float32)
         blocks_max, _ = blocks.abs().max(dim=-1, keepdim=True)
         blocks_scales = blocks_max / quant_dtype_max
-        blocks_scales[blocks_scales==0.0] = 1.0 # block_scales = 0 的时候改成 1，避免除 0
-        blocks_quant = (blocks / blocks_scales).to(torch.float16).round().to(quant_dtype)
+        blocks_scales[blocks_scales == 0.0] = (
+            1.0  # block_scales = 0 的时候改成 1，避免除 0
+        )
+        blocks_quant = (
+            (blocks / blocks_scales).to(torch.float16).round().to(quant_dtype)
+        )
 
         return blocks_quant, blocks_scales.to(token_dtype)
 
-    def comm_dequant(blocks_quant: torch.Tensor, blocks_scales: torch.Tensor) -> torch.Tensor:
+    def comm_dequant(
+        blocks_quant: torch.Tensor, blocks_scales: torch.Tensor
+    ) -> torch.Tensor:
         blocks_scales = blocks_scales.to(torch.float32)
         blocks_quant = blocks_quant.to(torch.float16).to(torch.float32)
         blocks_dequant = (blocks_quant * blocks_scales).to(token_dtype)
         tensor_dequant = blocks_dequant.view(-1, h + token_pad_length)
 
         return tensor_dequant
-    
+
     if comm_quant_mode == 0:
         return tensor
-    
+
     h = tensor.size(1)
 
     block_size = 32  # 核函数侧，一个 block 有 32 字节
     computation_dtype = torch.float32
 
-    computation_dtype_size = torch.finfo(computation_dtype).bits // 8   # 用于量化计算的数据类型的字节数
-    element_per_block =  block_size // computation_dtype_size # element_per_block 值为 8
+    computation_dtype_size = (
+        torch.finfo(computation_dtype).bits // 8
+    )  # 用于量化计算的数据类型的字节数
+    element_per_block = block_size // computation_dtype_size  # element_per_block 值为 8
 
-    token_pad_length = (element_per_block - (tensor.size(1) % element_per_block)) % element_per_block
-    padded_tensor = torch.cat([tensor, tensor.new_zeros(tensor.size(0), token_pad_length)], dim=1)
+    token_pad_length = (
+        element_per_block - (tensor.size(1) % element_per_block)
+    ) % element_per_block
+    padded_tensor = torch.cat(
+        [tensor, tensor.new_zeros(tensor.size(0), token_pad_length)], dim=1
+    )
 
     padded_tensor_after_round_trip = comm_dequant(*comm_quant(padded_tensor))
-    return padded_tensor_after_round_trip[:, :tensor.size(1)]
+    return padded_tensor_after_round_trip[:, : tensor.size(1)]
+
 
 def combine(
     rank: int,
@@ -585,7 +614,9 @@ def combine(
     world_size: int,
     combine_outputs: ListProxy,
 ) -> None:
-    dist.init_process_group("gloo", rank=rank, world_size=world_size, init_method=init_method)
+    dist.init_process_group(
+        "gloo", rank=rank, world_size=world_size, init_method=init_method
+    )
     print(f"[combine][rank={rank}] process group ready", flush=True)
 
     local_send_tokens = combine_inputs[rank][0]
@@ -593,7 +624,9 @@ def combine(
 
     rank_first_indices = local_send_src_info[:, 0].argsort(stable=True)
     local_send_tokens = local_send_tokens[rank_first_indices]
-    local_send_transfer_idx = local_send_src_info[rank_first_indices][:, 1:].contiguous()
+    local_send_transfer_idx = local_send_src_info[rank_first_indices][
+        :, 1:
+    ].contiguous()
 
     send_token_count = torch.bincount(local_send_src_info[:, 0], minlength=world_size)
     recv_token_count = torch.empty_like(send_token_count)
@@ -642,9 +675,7 @@ def combine(
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(
-        description="Generate dispatch/combine test cases"
-    )
+    parser = argparse.ArgumentParser(description="Generate dispatch/combine test cases")
     parser.add_argument("--random-seed", type=int, default=0)
     parser.add_argument("--chip-num-per-server", type=int, default=2)
     parser.add_argument("--moe-expert-num", type=int, default=None)
@@ -679,16 +710,12 @@ def main() -> None:
 
     server_num = 1
     chip_num_per_server = args.chip_num_per_server
-    shared_expert_num = 0
     shared_expert_rank_num = 0
     moe_expert_num = (
         chip_num_per_server * 4 if args.moe_expert_num is None else args.moe_expert_num
     )
 
     world_size = server_num * chip_num_per_server
-    rank_num_per_shared_expert = (
-        0 if shared_expert_num == 0 else shared_expert_rank_num // shared_expert_num
-    )
     moe_rank_num = world_size - shared_expert_rank_num
     local_moe_expert_num = moe_expert_num // moe_rank_num
     num_experts = moe_expert_num
@@ -697,11 +724,6 @@ def main() -> None:
     h = args.h
     k = args.k
     global_bs = bs * world_size
-    max_shared_group_num = (
-        ceil(world_size / rank_num_per_shared_expert)
-        if rank_num_per_shared_expert > 0
-        else 0
-    )
     a_moe = global_bs * min(local_moe_expert_num, k)
 
     token_dtype = torch.bfloat16 if args.token_dtype_choice == 0 else torch.float16
@@ -771,12 +793,14 @@ def main() -> None:
 
     remove_previous_case()
     gen_output_dir(world_size)
-    saver = lambda tensor, tensor_name, chip_id, category: save_tensor_to_bin(
-        tensor=tensor,
-        tensor_name=tensor_name,
-        chip_id=chip_id,
-        category=category,
-    )
+
+    def saver(tensor, tensor_name, chip_id, category):
+        return save_tensor_to_bin(
+            tensor=tensor,
+            tensor_name=tensor_name,
+            chip_id=chip_id,
+            category=category,
+        )
 
     gen_dispatch_input_bin_file(
         tokens_per_chip,

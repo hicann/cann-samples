@@ -237,6 +237,20 @@ python3 ./scripts/gen_data.py --chip-num-per-server 2 --bs 8
 - **`--token-dtype-choice`**：0 表示 bfloat16，1 表示 float16（默认 1）。
 - **`--quant-mode`**：0 表示不量化，4 表示 MXFP8动态量化。
 
+MXFP8 模式每 32 个 hidden 元素生成一个 scale 字节，每个 token 的 scale 个数补齐到偶数。
+例如，`--h 32`、`--h 64` 每个 token 保存 2 个 scale 字节，`--h 96` 保存 4 个。
+生成脚本的自定义 `h`、`k` 等配置用于生成对应规格的数据；当前 C++ host 的 tiling 仍固定
+`h=7168`、`k=8`，运行 NPU 样例前需要保持输入数据与 host 的实际规格一致。
+
+可以在安装 CPU PyTorch（含 Gloo）、NumPy、ml_dtypes 和 en_dtypes 的 Linux 环境中运行数据生成回归：
+
+```bash
+python3 ./scripts/test_gen_data.py -v
+```
+
+该回归使用真实生成 CLI 和 Gloo collective，检查奇数 scale 个数的补齐、golden scale 和 FP8 数据字节；
+不需要 CANN 或 NPU，也不验证 NPU 执行结果。
+
 ---
 
 ## 运行（Dispatch + Combine）
