@@ -9,7 +9,6 @@
 - `weight_quant_grouped_matmul_mxfp8fp4`：基于 `m` 轴分组的权重量化 grouped matmul 执行程序。
 - `scripts/gen_data.py`：生成输入数据和 CPU golden 结果。
 - `scripts/verify_result.py`：校验 NPU 输出与 CPU golden 是否一致。
-- `scripts/batch_test_accuracy.py`：批量随机精度回归测试脚本。
 
 ## 使用约束
 
@@ -19,7 +18,7 @@
 - `A` 的形状为 `[M, K]`，`B` 的形状为 `[E, N, K]`。
 - 当前仅支持 `m` 轴分组。
 - `k` 需为 `64` 的正整数倍（数据生成与校验脚本按该约束实现）。
-- `n` 需为 `32` 的正整数倍（精度回归脚本按该约束实现）。
+- `n` 需为 `32` 的正整数倍。
 - `m` 需满足 `m >= sum(group_m_list)`。
 
 ## 支持架构
