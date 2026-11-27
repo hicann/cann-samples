@@ -29,30 +29,30 @@ uint64_t scaleKL1Ratio = scaleKL1 / kL1;
 if (iter0 % scaleKL1Ratio == 0) {
     // 计算当前tile在全局缩放因子张量中的K维起始偏移
     uint64_t scaleKL1Offset = iter0 * kL1;
-    
+
     // 等待MTE1（L2->L1）数据传输完成事件
     asc_sync_wait(PIPE_MTE1, PIPE_MTE2, static_cast<event_t>(tool::SCALE_BUFFER_FLAG_0 + scaleL1BufId));
-    
+
     // 创建从Global Memory到L1 Memory的拷贝操作对象
     auto CopyScaleGM2L1 = asc::te::make_copy(::Tile::CopyScaleGM2L1Atom{});
-    
+
     // 当前tile实际处理的K维长度（边界处理，避免越界）
     uint64_t curScaleKL1 = scaleKL1;
     if (scaleKL1Offset + curScaleKL1 > k) {
         curScaleKL1 = k - scaleKL1Offset;  // 最后一块可能不足完整长度
     }
-    
+
     // 为A矩阵的缩放因子创建L1内存布局（按Z字型布局）
     // 维度：curM × ceil(scaleKL1 / MXFP_GROUP_SIZE)
     // 注意：这里使用MXFP_GROUP_SIZE，每个缩放因子对应一个组
     auto layoutScaleAL1 = asc::te::make_frame_layout<asc::te::zz_layout_ptn, AscendC::Std::Int<tool::SCALE_C0>>(
         curM, tool::CeilDiv(scaleKL1, tool::MXFP_GROUP_SIZE));
-    
+
     // 在L1内存上创建A矩阵缩放因子的张量视图
     auto tensorScaleAL1Buf = asc::te::make_tensor(
         asc::te::make_mem_ptr<asc::te::location::l1, fp8_e8m0_t>(l1BufferScaleAOffset[scaleL1BufId]),
         layoutScaleAL1);
-    
+
     // 定义A矩阵缩放因子在Global Memory中的tile形状
     // 起始坐标：(0, scaleKL1Offset / MXFP_GROUP_SIZE)
     // 形状：curM × [ceil(curScaleKL1 / MXFP_DIVISOR_SIZE) * MXFP_MULTI_BASE_SIZE]
@@ -61,20 +61,20 @@ if (iter0 % scaleKL1Ratio == 0) {
         asc::te::make_coord(0, scaleKL1Offset / tool::MXFP_GROUP_SIZE),
         asc::te::make_shape(
             curM, tool::CeilDiv(curScaleKL1, tool::MXFP_DIVISOR_SIZE) * tool::MXFP_MULTI_BASE_SIZE));
-    
+
     // 执行拷贝：将A矩阵缩放因子从Global Memory复制到L1 Memory
     asc::te::copy(CopyScaleGM2L1, tensorScaleAL1Buf, tensorScaleAGmTile);
-    
+
     // 为B矩阵的缩放因子创建L1内存布局（按N轴优先布局）
     // 维度：ceil(scaleKL1 / MXFP_GROUP_SIZE) × curN
     auto layoutScaleBL1 = asc::te::make_frame_layout<asc::te::nn_layout_ptn, AscendC::Std::Int<tool::SCALE_C0>>(
         tool::CeilDiv(scaleKL1, tool::MXFP_GROUP_SIZE), curN);
-    
+
     // 在L1内存上创建B矩阵缩放因子的张量视图
     auto tensorScaleBL1Buf = asc::te::make_tensor(
         asc::te::make_mem_ptr<asc::te::location::l1, fp8_e8m0_t>(l1BufferScaleBOffset[scaleL1BufId]),
         layoutScaleBL1);
-    
+
     // 定义B矩阵缩放因子在Global Memory中的tile形状
     // 起始坐标：(scaleKL1Offset / MXFP_GROUP_SIZE, 0)
     // 形状：[ceil(curScaleKL1 / MXFP_DIVISOR_SIZE) * MXFP_MULTI_BASE_SIZE] × curN
@@ -82,7 +82,7 @@ if (iter0 % scaleKL1Ratio == 0) {
         asc::te::make_coord(scaleKL1Offset / tool::MXFP_GROUP_SIZE, 0),
         asc::te::make_shape(
             tool::CeilDiv(curScaleKL1, tool::MXFP_DIVISOR_SIZE) * tool::MXFP_MULTI_BASE_SIZE, curN));
-    
+
     // 执行拷贝：将B矩阵缩放因子从Global Memory复制到L1 Memory
     asc::te::copy(CopyScaleGM2L1, tensorScaleBL1Buf, tensorScaleBGmTile);
 }
@@ -123,7 +123,7 @@ cd ./build_out/1_Features/memory_optimization/scale_cache/
 如需单独编译当前样例，可使用以下指令：
 ```shell
 cmake --build build --target scale_cache
-cp ./Samples/1_Features/memory_optimization/scale_cache/scripts/profile_matmul.py ./build/Samples/1_Features/memory_optimization/scale_cache/
+cp ./Samples/1_Features/memory_optimization/scale_cache/scripts/*.py ./build/Samples/1_Features/memory_optimization/scale_cache/
 cd ./build/Samples/1_Features/memory_optimization/scale_cache/
 ```
 
