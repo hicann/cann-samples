@@ -25,6 +25,8 @@ golden_dir, op_out_dir = Path(args.golden_dir).resolve(), Path(args.op_out_dir).
 
 if not golden_dir.is_dir():
     sys.exit(f"golden directory does not exist: {golden_dir}")
+if not op_out_dir.is_dir():
+    raise FileNotFoundError(f"op output directory does not exist: {op_out_dir}")
 
 accuracy_result = {}
 for golden_bin in golden_dir.rglob("*.bin"):
@@ -32,8 +34,21 @@ for golden_bin in golden_dir.rglob("*.bin"):
     op_out_bin = op_out_dir / bin_rel_path
 
     golden_data = golden_bin.read_bytes()
-    op_out_valid_data = op_out_bin.open('rb').read(len(golden_data))
-    accuracy_result[str(bin_rel_path)] = (golden_data == op_out_valid_data)
+    # 拦截空金标与缺失输出文件，防止 read(0) 触发假通过或裸抛 FileNotFoundError
+    if len(golden_data) == 0:
+        print(f"[ERROR] golden file is empty: {golden_bin}")
+        accuracy_result[str(bin_rel_path)] = False
+        continue
+    if not op_out_bin.is_file():
+        print(f"[ERROR] missing output file: {op_out_bin}")
+        accuracy_result[str(bin_rel_path)] = False
+        continue
+    # 保留按 golden 长度定长前缀读取以兼容预分配 buffer 样例，使用 with 显式释放文件句柄
+    with op_out_bin.open("rb") as f:
+        op_out_valid_data = f.read(len(golden_data))
+    accuracy_result[str(bin_rel_path)] = (
+        len(op_out_valid_data) == len(golden_data) and golden_data == op_out_valid_data
+    )
 
 print('accuracy result:')
 pprint(accuracy_result)
