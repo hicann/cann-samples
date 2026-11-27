@@ -17,9 +17,6 @@ import sys
 from typing import List, Tuple
 
 import numpy as np
-import torch
-from en_dtypes import float8_e8m0
-from ml_dtypes import float8_e4m3fn
 
 
 GROUP_LIST_MODE = "group_list"
@@ -57,7 +54,9 @@ def parse_group_m_list(arg: str) -> List[int]:
     return values
 
 
-def build_random_group_m_list(group_num: int, expect_m_per_group: int, m: int) -> List[int]:
+def build_random_group_m_list(
+    group_num: int, expect_m_per_group: int, m: int
+) -> List[int]:
     if group_num <= 0:
         raise ValueError("group_num must be greater than 0")
     if expect_m_per_group < 0:
@@ -80,7 +79,9 @@ def build_random_group_m_list(group_num: int, expect_m_per_group: int, m: int) -
         return [0] * group_num
 
     for _ in range(200):
-        group_m_list = np.random.randint(low, high + 1, size=group_num).astype(int).tolist()
+        group_m_list = (
+            np.random.randint(low, high + 1, size=group_num).astype(int).tolist()
+        )
         if sum(group_m_list) <= m:
             return group_m_list
 
@@ -123,7 +124,9 @@ def parse_cli_args(argv: List[str]) -> Tuple[List[int], int, int, int, bool, boo
         k = int(argv[4])
         n = int(argv[5])
         if m < sum(group_m_list):
-            raise ValueError(f"m must be greater than or equal to sum(group_m_list)={sum(group_m_list)}")
+            raise ValueError(
+                f"m must be greater than or equal to sum(group_m_list)={sum(group_m_list)}"
+            )
         trans_a = DEFAULT_TRANS_A
         trans_b = DEFAULT_TRANS_B
         if len(argv) == 8:
@@ -166,17 +169,12 @@ def pack_weight_to_zn(weight_nk: np.ndarray) -> np.ndarray:
     n, k = weight_nk.shape
     n1 = math.ceil(n / ZN_N0)
     k1 = math.ceil(k / ZN_K0)
-    # storage order: [K1, N1, N0, K0]
-    nz = np.zeros((k1, n1, ZN_N0, ZN_K0), dtype=np.uint8)
-    raw = weight_nk.view(np.uint8)
-    for n_idx in range(n):
-        n1_idx = n_idx // ZN_N0
-        n0_idx = n_idx % ZN_N0
-        for k_idx in range(k):
-            k1_idx = k_idx // ZN_K0
-            k0_idx = k_idx % ZN_K0
-            nz[k1_idx, n1_idx, n0_idx, k0_idx] = raw[n_idx, k_idx]
-    return nz.reshape(-1)
+    # Pad in logical (N, K) order, split into tiles, then reorder the
+    # tile axes. Operate on bytes: FP8 values must never be cast numerically.
+    padded = np.zeros((n1 * ZN_N0, k1 * ZN_K0), dtype=np.uint8)
+    padded[:n, :k] = weight_nk.view(np.uint8)
+    tiles = padded.reshape(n1, ZN_N0, k1, ZN_K0)
+    return np.ascontiguousarray(tiles.transpose(2, 0, 1, 3)).reshape(-1)
 
 
 def pack_weight_to_nz(weight_nk: np.ndarray) -> np.ndarray:
@@ -189,17 +187,10 @@ def pack_weight_to_nz(weight_nk: np.ndarray) -> np.ndarray:
     n, k = weight_nk.shape
     n1 = math.ceil(n / NZ_N0)
     k1 = math.ceil(k / NZ_K0)
-    # storage order: [N1, K1, K0, N0]
-    nz = np.zeros((n1, k1, NZ_K0, NZ_N0), dtype=np.uint8)
-    raw = weight_nk.view(np.uint8)
-    for n_idx in range(n):
-        n1_idx = n_idx // NZ_N0
-        n0_idx = n_idx % NZ_N0
-        for k_idx in range(k):
-            k1_idx = k_idx // NZ_K0
-            k0_idx = k_idx % NZ_K0
-            nz[n1_idx, k1_idx, k0_idx, n0_idx] = raw[n_idx, k_idx]
-    return nz.reshape(-1)
+    padded = np.zeros((n1 * NZ_N0, k1 * NZ_K0), dtype=np.uint8)
+    padded[:n, :k] = weight_nk.view(np.uint8)
+    tiles = padded.reshape(n1, NZ_N0, k1, NZ_K0)
+    return np.ascontiguousarray(tiles.transpose(0, 2, 3, 1)).reshape(-1)
 
 
 def pack_group_weight_to_nz(weight_gnk: np.ndarray, trans_b: bool) -> np.ndarray:
@@ -211,11 +202,20 @@ def pack_group_weight_to_nz(weight_gnk: np.ndarray, trans_b: bool) -> np.ndarray
         packed_groups = [pack_weight_to_zn(weight_gnk[g]) for g in range(group_num)]
     else:
         # weight_gnk shape is (g, k, n), need to transpose to (n, k) for NZ layout
-        packed_groups = [pack_weight_to_nz(np.swapaxes(weight_gnk[g], 0, 1)) for g in range(group_num)]
-    return np.concatenate(packed_groups, axis=0) if packed_groups else np.empty((0,), dtype=np.uint8)
+        packed_groups = [
+            pack_weight_to_nz(np.swapaxes(weight_gnk[g], 0, 1))
+            for g in range(group_num)
+        ]
+    return (
+        np.concatenate(packed_groups, axis=0)
+        if packed_groups
+        else np.empty((0,), dtype=np.uint8)
+    )
 
 
 def write_artifacts(base_dir, a_fp8, b_fp8_nz, a_scale, b_scale, group_list, out):
+    import torch
+
     input_dir = os.path.join(base_dir, "input")
     output_dir = os.path.join(base_dir, "output")
     os.makedirs(input_dir, exist_ok=True)
@@ -229,29 +229,17 @@ def write_artifacts(base_dir, a_fp8, b_fp8_nz, a_scale, b_scale, group_list, out
     out.view(torch.uint16).numpy().tofile(os.path.join(output_dir, "cpu_output.bin"))
 
 
-def gen_golden_data_simple(group_m_list: List[int], m: int, k: int, n: int, trans_a: bool, trans_b: bool):
-    group_num = len(group_m_list)
-    if trans_a:
-        raise ValueError("transA=true is not supported in grouped quant matmul samples")
+def compute_grouped_golden(a_inputs, b_inputs, groups, shape, trans_b):
+    import torch
 
-    a_ori = np.random.uniform(1, 8, (m, k)).astype(float8_e4m3fn)
-    # Logical weight shape depends on trans_b; only input_b.bin storage is NZ.
-    b_shape = (group_num, n, k) if trans_b else (group_num, k, n)
-    b_ori = np.random.uniform(1, 8, b_shape).astype(float8_e4m3fn)
-    b_ori_nz = pack_group_weight_to_nz(b_ori, trans_b)
-
-    scale_k = math.ceil(k / 64)
-    a_scale = np.random.uniform(1, 8, size=(m, scale_k, 2)).astype(float8_e8m0)
-    b_scale_shape = (group_num, n, scale_k, 2) if trans_b else (group_num, scale_k, n, 2)
-    b_scale = np.random.uniform(1, 8, size=b_scale_shape).astype(float8_e8m0)
-    group_list = build_group_list(group_m_list)
-
-    a_scale_reshape = a_scale.reshape(m, scale_k * 2)
-    a_scale_broadcast = np.repeat(a_scale_reshape, 32, axis=-1)[..., :k]
-
-    outputs = []
+    a_ori, a_scale_broadcast = a_inputs
+    b_ori, b_scale = b_inputs
+    m, k, n = shape
+    if sum(groups) > m:
+        raise ValueError("internal error: computed rows exceed m")
+    out = torch.zeros((m, n), dtype=torch.bfloat16)
     m_offset = 0
-    for group_idx, group_m in enumerate(group_m_list):
+    for group_idx, group_m in enumerate(groups):
         if group_m == 0:
             continue
         a_group = a_ori[m_offset : m_offset + group_m]
@@ -269,16 +257,52 @@ def gen_golden_data_simple(group_m_list: List[int], m: int, k: int, n: int, tran
             b_scale_dequant = np.swapaxes(b_group_scale_broadcast, -1, -2)
 
         a_dequant = a_group.astype(np.float32) * a_group_scale.astype(np.float32)
-        b_dequant = b_dequant_base.astype(np.float32) * b_scale_dequant.astype(np.float32)
-        outputs.append(torch.matmul(torch.from_numpy(a_dequant), torch.from_numpy(b_dequant)).to(torch.bfloat16))
+        b_dequant = b_dequant_base.astype(np.float32) * b_scale_dequant.astype(
+            np.float32
+        )
+        group_rows = slice(m_offset, m_offset + group_m)
+        out[group_rows] = torch.matmul(
+            torch.from_numpy(a_dequant), torch.from_numpy(b_dequant)
+        ).to(torch.bfloat16)
         m_offset += group_m
 
-    out = torch.cat(outputs, dim=0) if outputs else torch.empty((0, n), dtype=torch.bfloat16)
-    if out.shape[0] < m:
-        pad = torch.zeros((m - out.shape[0], n), dtype=torch.bfloat16)
-        out = torch.cat([out, pad], dim=0)
-    elif out.shape[0] > m:
-        raise ValueError("internal error: computed rows exceed m")
+    return out
+
+
+def gen_golden_data_simple(
+    group_m_list: List[int], m: int, k: int, n: int, trans_a: bool, trans_b: bool
+):
+    from en_dtypes import float8_e8m0
+    from ml_dtypes import float8_e4m3fn
+
+    group_num = len(group_m_list)
+    if trans_a:
+        raise ValueError("transA=true is not supported in grouped quant matmul samples")
+
+    a_ori = np.random.uniform(1, 8, (m, k)).astype(float8_e4m3fn)
+    # Logical weight shape depends on trans_b; only input_b.bin storage is NZ.
+    b_shape = (group_num, n, k) if trans_b else (group_num, k, n)
+    b_ori = np.random.uniform(1, 8, b_shape).astype(float8_e4m3fn)
+    b_ori_nz = pack_group_weight_to_nz(b_ori, trans_b)
+
+    scale_k = math.ceil(k / 64)
+    a_scale = np.random.uniform(1, 8, size=(m, scale_k, 2)).astype(float8_e8m0)
+    b_scale_shape = (
+        (group_num, n, scale_k, 2) if trans_b else (group_num, scale_k, n, 2)
+    )
+    b_scale = np.random.uniform(1, 8, size=b_scale_shape).astype(float8_e8m0)
+    group_list = build_group_list(group_m_list)
+
+    a_scale_reshape = a_scale.reshape(m, scale_k * 2)
+    a_scale_broadcast = np.repeat(a_scale_reshape, 32, axis=-1)[..., :k]
+
+    out = compute_grouped_golden(
+        (a_ori, a_scale_broadcast),
+        (b_ori, b_scale),
+        group_m_list,
+        (m, k, n),
+        trans_b,
+    )
 
     base = _recipe_example_root()
     write_artifacts(base, a_ori, b_ori_nz, a_scale, b_scale, group_list, out)
@@ -307,5 +331,7 @@ if __name__ == "__main__":
         sys.exit(1)
 
     print(f"group_m_list={','.join(str(value) for value in group_m_list)}")
-    print(f"m={m}, sum(group_m_list)={sum_group_m}, k={k}, n={n}, transA={trans_a}, transB={trans_b}")
+    print(
+        f"m={m}, sum(group_m_list)={sum_group_m}, k={k}, n={n}, transA={trans_a}, transB={trans_b}"
+    )
     gen_golden_data_simple(group_m_list, m, k, n, trans_a, trans_b)

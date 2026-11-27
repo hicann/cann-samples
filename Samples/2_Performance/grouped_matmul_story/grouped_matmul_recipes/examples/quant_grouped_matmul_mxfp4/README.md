@@ -163,3 +163,27 @@ python3 gen_data_weight_nz.py group_list 128,128,0 384 256 256 false false
 # 可选：手动再次校验（用于调试/复核）
 python3 verify_result.py 3 384 256 256
 ```
+
+
+## Host 侧 NZ/ZN 权重打包
+
+`gen_data_weight_nz.py` 在 CPU 上以 NumPy 的补零、reshape 和轴交换完成权重布局转换，
+避免逐元素执行 Python 循环。FP8 按原始字节重解释；FP4 直接搬运包含两个数值的字节，
+不拆分或重新量化半字节。分组顺序、tile 大小、尾块补零和 `input_b.bin` 格式保持不变。
+每次只转换一个分组；临时缓冲区大小按该组补齐后的字节矩阵计算，不创建逐元素坐标数组。
+
+两种 `transB` 布局均有 Host 回归测试，覆盖跨 tile 边界、非连续输入、空分组和全部 256 种字节值。
+在仓库根目录执行：
+
+```bash
+python3 -m pytest tests/host/test_grouped_weight_nz.py -q
+python3 tests/host/benchmark_grouped_weight_nz.py --rows 1025 --cols 2049 --repeats 5 --json packing.json
+```
+
+打包测试和基准仅依赖 NumPy（测试另需 pytest；实际 FP8 dtype 用例需 ml_dtypes）。
+若安装 torch，还会执行 CPU golden 分组与补零回归；未安装时只跳过这部分可选用例。
+完整数据生成仍需仓库 `requirements.txt` 中的 torch、en_dtypes 等依赖。
+基准逐字节核对标量地址映射与向量化结果，交替执行并输出重复采样的中位数；
+计时只覆盖 CPU 字节布局转换，不包括随机数据生成、CPU golden 矩阵乘、文件读写或 NPU 执行。
+不同机器的耗时和加速比需在本地实测，不能将其视为 NPU 算子性能提升。
+本次验证未运行 CANN 构建或 NPU，设备端支持范围与前文一致。
