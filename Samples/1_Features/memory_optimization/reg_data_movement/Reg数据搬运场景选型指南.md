@@ -536,7 +536,7 @@ AscendC::Reg::StoreUnAlignPost(yAddr, ureg, 0);           // ③ 刷尾，漏掉
 ## 示例工程构建
 
 ```bash
-cd cann-samples-tpc
+cd cann-samples
 cmake -S . -B build -DNPU_ARCH=dav-3510
 cmake --build build --parallel        # 或 --target scene1_dist_norm
 ./build/Samples/1_Features/memory_optimization/reg_data_movement/scene1_dist_norm
