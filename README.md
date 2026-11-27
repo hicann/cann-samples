@@ -223,14 +223,14 @@ python3 scripts/check_env.py
      Vector add completed successfully!
      ```
 
-   - 选项B: 运行全量编译并安装后的matmul用例
+   - 选项B: 运行全量编译并安装后的用例
 
-     完成第三步的安装后，所有编译生成文件都在`build_out`文件夹下，`matmul`用例的可运行文件在`./build_out/0_Introduction/matmul`目录下，执行如下命令运行：
+     完成第三步的安装后，Ascend 950（`dav-3510`）可从仓库根目录执行以下命令运行 `matmul`：
      ```
      cd ./build_out/0_Introduction/matmul/
      ./matmul 100 50 200
      ```
-      运行成功后，终端将打印如下类似信息：
+      `matmul` 运行成功后，终端将打印如下类似信息：
       ```txt
       Data generated successfully!
 
@@ -253,7 +253,13 @@ python3 scripts/check_env.py
      ratio error count(>0.001): 0/20000, error ratio: 0.000000
       [PASS] NPU results are consistent with CPU.
       ```
-      开发者可自行尝试运行`build_out`下的其它用例。
+     Ascend 910B/C（`dav-2201`）可从仓库根目录执行以下命令运行 `vector_add`，验证全量安装产物：
+
+     ```sh
+     ./build_out/0_Introduction/vector_add/vector_add
+     ```
+
+     成功时输出 `Vector add completed successfully!`。开发者也可以运行 `build_out` 中的其他用例。
 
 ---
 
