@@ -182,7 +182,7 @@ MoeInitRouting 算子的性能瓶颈主要分为以下类型：
 #### 单核排序流程
 
 ```cpp
-// src/0_native.cpp
+// src/0_native.asc
 // VBSProcess: 单核排序
 if (blockIdx < 1) {  // 只有 Core 0 执行
     // Step 1: 分多轮排序（UB 空间限制）
@@ -235,7 +235,7 @@ SortOutProcess:
 #### 单核直方图统计
 
 ```cpp
-// src/0_native.cpp
+// src/0_native.asc
 __aicore__ inline void Process()
 {
     if (blockIdx_ < 1) {  // 只有 Core 0 执行
@@ -279,7 +279,7 @@ ExpertTokensCount:
 #### 单核 Gather（特征搬运）
 
 ```cpp
-// src/0_native.cpp
+// src/0_native.asc
 for (int64_t indicesIndex = 0; indicesIndex < curLoopElements; indicesIndex++) {
     int64_t rowIdx = subRowIdxLocal.GetValue(indicesIndex);
     int64_t xSrcOffset = rowIdx / k_ * cols_;
@@ -343,7 +343,7 @@ GatherOut:
 **关键实现（VMS 多核归并）：**
 
 ```cpp
-// src/1_multi_core.cpp
+// src/1_multi_core.asc
 // VMS: 多核归并
 __aicore__ inline void VMSProcess()
 {
@@ -372,7 +372,7 @@ __aicore__ inline void VMSProcess()
 **关键实现：**
 
 ```cpp
-// src/1_multi_core.cpp
+// src/1_multi_core.asc
 __aicore__ inline void CopyOut()
 {
     LocalTensor<int32_t> expertCountOutLocal = expertCountOutToTempQueue_.DeQue<int32_t>();
@@ -396,7 +396,7 @@ Gather 阶段按索引分块到多个 Core：
 **关键实现：**
 
 ```cpp
-// src/1_multi_core.cpp
+// src/1_multi_core.asc
 perCoreIndicesElements_ = Ceil(expertTotalCount_, tilingData->coreNum);
 needCoreNum_ = Ceil(expertTotalCount_, perCoreIndicesElements_);
 ```
@@ -442,10 +442,10 @@ MTE3:                [搬出batch0] [搬出batch1] [搬出batch2] ...
 **代码改动：**
 
 ```cpp
-// src/1_multi_core.cpp - 单缓冲
+// src/1_multi_core.asc - 单缓冲
 TQueBind<TPosition::VECIN, TPosition::VECOUT, 1> xCopyInQueue_;
 
-// src/2_double_buffer.cpp - 双缓冲
+// src/2_double_buffer.asc - 双缓冲
 TQueBind<TPosition::VECIN, TPosition::VECOUT, DOUBLE_BUFFER> xCopyInQueue_;
 ```
 
@@ -468,7 +468,7 @@ DataCopy(expandedXGm[...], xLocal, ...);   // MTE3: 从 UB 搬出结果
 **关键实现：**
 
 ```cpp
-// src/2_double_buffer.cpp
+// src/2_double_buffer.asc
 constexpr static int64_t DOUBLE_BUFFER = 2;  // 双缓冲深度
 
 // GatherOut 双缓冲队列初始化
@@ -514,7 +514,7 @@ for (int64_t i = 0; i < totalLoops; i++) {
 **关键实现：**
 
 ```cpp
-// src/3_bandwidth_utilization.cpp
+// src/3_bandwidth_utilization.asc
 // 计算 bufferNum=2 时每轮能处理的最大索引数
 int64_t perLoopMaxIndicesElements = 
     (tilingData->ubSize / DOUBLE_BUFFER - inputXSize - inputScaleSize) / sizeof(int32_t);
@@ -607,7 +607,7 @@ Buffer1: ----------[启动50][====传输200====]--------[启动50][====传输200
 **关键实现：**
 
 ```cpp
-// src/4_ub_utilization.cpp
+// src/4_ub_utilization.asc
 __aicore__ inline void Process()
 {
     LocalTensor<float> xLocal = xCopyInQueue_.AllocTensor<float>();
@@ -681,7 +681,7 @@ sortedExpertIdx: [0, 0, 1, 1, 2, 2, 2, 3, 3]
 **Step 1：查找每个专家首次出现的位置**
 
 ```cpp
-// src/5_simt.cpp
+// src/5_simt.asc
 __simt_vf__ LAUNCH_BOUND(SIMT_THREAD_NUM) inline void ComputeExpertFirstIndexSimt(
     int32_t elementNum, int32_t expertStart, int32_t expertEnd,
     __gm__ int32_t *sortedExpertIdGmAddr,
@@ -705,7 +705,7 @@ __simt_vf__ LAUNCH_BOUND(SIMT_THREAD_NUM) inline void ComputeExpertFirstIndexSim
 **Step 2：根据首次出现位置计算每个专家的 token 数量**
 
 ```cpp
-// src/5_simt.cpp
+// src/5_simt.asc
 __simt_vf__ LAUNCH_BOUND(SIMT_THREAD_NUM) inline void ComputeExpertCountOutSimt(
     int32_t elementNum, int32_t expertStart, int32_t expertEnd,
     __gm__ int32_t *sortedExpertIdGmAddr,
@@ -731,7 +731,7 @@ __simt_vf__ LAUNCH_BOUND(SIMT_THREAD_NUM) inline void ComputeExpertCountOutSimt(
 **主核组合调用两个 SIMT 函数：**
 
 ```cpp
-// src/5_simt.cpp
+// src/5_simt.asc
 Simt::VF_CALL<ComputeExpertFirstIndexSimt>(Simt::Dim3{SIMT_THREAD_NUM, 1, 1}, 
     curCoreElements_, expertStart_, expertEnd_, 
     sortedExpertIdxGmAddr, expertCountOutLocalAddr);
@@ -757,7 +757,7 @@ Simt::VF_CALL<ComputeExpertCountOutSimt>(Simt::Dim3{SIMT_THREAD_NUM, 1, 1},
 - **第二维连续访问**：32 个线程处理同一 token 的 cols 维度，访问连续
 
 ```cpp
-// src/5_simt.cpp
+// src/5_simt.asc
 __simt_vf__ LAUNCH_BOUND(SIMT_THREAD_NUM) inline void GatherOutSimt(
     int32_t curLoopElements, int32_t cols, uint64_t magic, uint64_t shift,
     __gm__ float *xGmAddr, 
@@ -841,12 +841,12 @@ moe_init_routing_story/
 ├── README.md                    # 本文档
 ├── CMakeLists.txt               # 构建配置
 ├── src/                         # 各优化版本代码
-│   ├── 0_native.cpp             # 基准实现（Naive）
-│   ├── 1_multi_core.cpp         # 多核并行
-│   ├── 2_double_buffer.cpp      # Double Buffer
-│   ├── 3_bandwidth_utilization.cpp  # 带宽利用率
-│   ├── 4_ub_utilization.cpp     # UB 利用率
-│   └── 5_simt.cpp               # SIMT 并行
+│   ├── 0_native.asc             # 基准实现（Naive）
+│   ├── 1_multi_core.asc         # 多核并行
+│   ├── 2_double_buffer.asc      # Double Buffer
+│   ├── 3_bandwidth_utilization.asc  # 带宽利用率
+│   ├── 4_ub_utilization.asc     # UB 利用率
+│   └── 5_simt.asc               # SIMT 并行
 ├── include/                     # 头文件
 │   ├── moe_mrgsort.h            # 归并排序
 │   ├── moe_mrgsort_out.h        # 归并排序输出
