@@ -56,7 +56,7 @@ foreach(VERSION_NAME IN LISTS SOFTMAX_VERSIONS)
     endif()
     if(VERSION_NAME MATCHES "^v(03|04|04_1|05|06)$")
         # Reduce API workspace queries use ge::Shape.
-        target_link_libraries(${TARGET_NAME} PRIVATE graph_base)
+        target_link_libraries(${TARGET_NAME} PRIVATE graph_base graph)
     endif()
     list(APPEND SOFTMAX_VERSION_TARGETS ${TARGET_NAME})
 endforeach()
