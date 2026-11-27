@@ -36,16 +36,36 @@ Prepare 支持在线 Softmax 空状态，即 `valid_blocks=0`。Update 与 E2E �
 
 ## 构建
 
-在 ops-samples 仓库根目录执行：
+在 `cann-samples` 仓库根目录配置构建目录：
 
 ```bash
 cmake -S . -B build -DNPU_ARCH=dav-3510
+```
+
+### 局部构建并运行
+
+仅构建 BlockAttnRes Recipe 目标，并从构建目录运行：
+
+```bash
 cmake --build build --target block_attn_res_recipes --parallel
+cd build/Samples/2_Performance/block_attn_res_story/block_attn_res_recipes
+```
+
+该目标生成 Prepare、Update 和 E2E 三个可执行文件，以及对应的 `run.sh`。
+
+### 全量构建并安装
+
+根目录的安装规则覆盖全工程。执行安装前先构建全部目标：
+
+```bash
+cmake --build build --parallel
 cmake --install build --prefix ./build_out
 cd build_out/2_Performance/block_attn_res_story/block_attn_res_recipes
 ```
 
 ## 运行
+
+以下命令从选定的构建目录或安装目录中的 `block_attn_res_recipes` 目录执行。
 
 统一参数格式为：
 
