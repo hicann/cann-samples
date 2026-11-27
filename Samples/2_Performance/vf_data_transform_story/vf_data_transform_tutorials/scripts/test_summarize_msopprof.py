@@ -21,13 +21,15 @@ CSV_SUFFIX = "OPPROF_test/OpBasicInfo.csv"
 
 
 class TestProfileDurationValidation(unittest.TestCase):
-    def run_summary(self, profiles, missing=False, bom=False):
+    def run_summary(self, profiles, missing=False, bom=False, extra_profiles=None):
         with tempfile.TemporaryDirectory(prefix="cann-msopprof-耗时-") as directory:
             root = Path(directory) / "profile results"
             if not missing:
                 root.mkdir()
-            for name, content in profiles.items():
-                path = root / name / CSV_SUFFIX
+            reports = {f"{name}/{CSV_SUFFIX}": content for name, content in profiles.items()}
+            reports.update(extra_profiles or {})
+            for name, content in reports.items():
+                path = root / name
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(content, encoding="utf-8-sig" if bom else "utf-8")
             before = {path: path.read_bytes() for path in root.rglob("*.csv")}
@@ -88,6 +90,18 @@ class TestProfileDurationValidation(unittest.TestCase):
                     result.stdout,
                     f"stage\truns_us\tmedian_us\n0_baseline\t{runs}\t{median}\n",
                 )
+
+    def test_duplicate_reports_in_one_run_fail(self):
+        result = self.run_summary(
+            {"0_baseline/run1": "Task Duration(us)\n100\n"},
+            extra_profiles={
+                "0_baseline/run1/OPPROF_previous/OpBasicInfo.csv": "Task Duration(us)\n1\n",
+            },
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("multiple OpBasicInfo.csv reports", result.stderr)
+        self.assertIn("run1", result.stderr)
+        self.assertNotIn("0_baseline\t", result.stdout)
 
     def test_existing_invalid_schema_and_missing_data_controls(self):
         contents = [
