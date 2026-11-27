@@ -131,7 +131,6 @@ Step 0 实现一个基础的mxfp4的matmul调用Demo，承担 **基准** 角色�
 
 ### 1.2 优化思路
 
-</div>
 
 显然L1、L0级上需要开启双Buffer。MTE1读取L1上ping块数据时，MTE2写入L1pong块缓存。MTE1读取L1上pong块数据时，MTE2写入L1ping块缓存。由此，L1 级 Ping-Pong 使 MTE2 与 MTE1 重叠。MMAD计算读取L0A/L0Bping块缓存时，MTE1写入L0A/L0Bpong块缓存，MMAD计算读取L0A/L0Bpong块缓存时，MTE1写入L0A/L0Bping块缓存。由此，L0 级 Ping-Pong 使 MTE1 与 MMAD 重叠。未开启PingPong和开启Pingpong的预期流水如下。
 
