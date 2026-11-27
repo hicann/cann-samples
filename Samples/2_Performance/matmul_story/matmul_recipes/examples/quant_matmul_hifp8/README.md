@@ -20,7 +20,16 @@ KC 为 **MIX 架构**：`__mix__(1,2)` 单 kernel，AIC 算 A@B 后 fixpipe（`c
 - `scripts/gen_data_tt.py`：生成 TT 用的 `input/`、`output/`（含 `cpu_output.bin`）。
 - `scripts/gen_data_tc.py`：生成 TC 用的 `input/`、`output/`（`scale.bin` 为 `N*sizeof(float)` 字节；会覆盖同名 bin，请先按需运行其一）。
 - `scripts/gen_data_kc.py`：生成 KC 用的 `input/`、`output/`（`pertoken_scale.bin` 为 `M*sizeof(float)` 字节、`scale.bin` 为 `N*sizeof(float)` 字节；会覆盖同名 bin，请先按需运行其一）。
+- `scripts/run.sh`：一键运行脚本，按 `--mode` 自动配对数据生成与可执行文件。
 - `scripts/verify_result.py`：校验 `./output/npu_out.bin` 与 `./output/cpu_output.bin`（与当前运行的 tt/tc/kc 及刚生成的 golden 一致即可）。
+
+**一键运行（推荐）**
+
+```bash
+bash scripts/run.sh --mode tt 128 16384 128   # --mode 取 tt / tc / kc，省略时默认 tt
+```
+
+`scripts/run.sh` 支持 `--mode`、`--target`、`--skip-build`，会自动配对 `gen_data_*.py` 与同名可执行文件，避免手工维护模式对应关系。
 
 ## 构建
 
