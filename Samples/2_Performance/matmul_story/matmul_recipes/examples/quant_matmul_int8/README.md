@@ -72,6 +72,8 @@ cd build_out/2_Performance/matmul_story/matmul_recipes/quant_matmul_int8
 
 ### 1. 生成测试数据
 
+`gen_data.py` 与可执行程序使用相同的转置参数：大小写不敏感的 `0/1/true/false/t/f`；非法值会在写入数据前报错退出。省略参数时仍为 `false true`。
+
 ```bash
 # 默认 transA=false、transB=true
 python3 gen_data.py 1024 2048 4096
