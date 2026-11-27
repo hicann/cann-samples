@@ -59,9 +59,9 @@ for (uint64_t iter0 = 0; iter0 < kL1TileNum; ++iter0) {
 ## 3. 性能结果对比
 ### 3.1 case前后性能
 
-&ensp;&ensp;以基础 MatMul 算子开启 double-buffer 为例，在相同输入规模（M=512, K=512, N=512）下进行性能测试，并利用 Profiling 工具采集硬件流水线的执行状态。
+&ensp;&ensp;以基础 MatMul 算子开启 double-buffer 为例，在相同输入规模（M=1024, K=2048, N=4096）下进行性能测试，并利用 Profiling 工具采集硬件流水线的执行状态。
 
-&ensp;&ensp;测试结果表明，启用 L1 bank 冲突优化后，原先 MTE1 搬运流水线的时间变短，从而提升了算子的整体执行性能。
+&ensp;&ensp;测试结果表明，启用 L1 bank 冲突优化后，算子整体执行时间由 66.000 us 缩短至 50.871 us。
 
 完成 L1 bank 冲突优化后：
 

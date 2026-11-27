@@ -159,35 +159,40 @@ template <typename T>
 __global__ __aicore__ __mix__(1, 2) void MatmulKernel(
     GM_ADDR aGm, GM_ADDR bGm, GM_ADDR cGm, GM_ADDR workspaceGm, uint32_t m, uint32_t k, uint32_t n)
 {
+    uint64_t skKTileNum = 1;
+    uint64_t skKSingleCore = 1;
+
+    // 先确定 K 轴切分数，再展开总 tile 数，顺序与 main.asc 保持一致
+    // (M,N)块数较少时，增大 K 轴切分，提高并行度
+    if (tileNum <= blockNum / tool::NUM_TWO) {
+        skKTileNum = blockNum / tileNum;                // K轴切分数 = 总核数 / 块数
+        skKSingleCore = tool::CeilDiv(k, skKTileNum);   // 每核处理K长度
+        skKTileNum = tool::CeilDiv(k, skKSingleCore);   // 反推实际切分数
+    }
+    // (M,N)块数刚好整除核心数时，不切分 K 轴
+    else if ((tileNum % blockNum) == 0) {
+        skKTileNum = 1;
+        skKSingleCore = k;
+    }
+    // (M,N)块数较多时，基于尾块计算切分，并向上取整保证整除
+    else {
+        skKTileNum = blockNum / (tileNum % blockNum);
+        skKSingleCore = tool::CeilDiv(k, skKTileNum);
+        skKTileNum = tool::CeilDiv(k, skKSingleCore);   // 反推实际切分数
+    }
+
+    // 按 K 轴切分数展开尾块，更新总 tile 数
+    int64_t tailMNTileNum = tileNum < blockNum ? tileNum : tileNum % blockNum;
+    uint64_t totalMNTileNumInDP = tileNum - tailMNTileNum;
+    tileNum = totalMNTileNumInDP + tailMNTileNum * skKTileNum;
+    int64_t tailSKTotalTileNum = tailMNTileNum * skKTileNum;
+    uint64_t usedCoreNum = tileNum < blockNum ? tileNum : blockNum;
+
     // -------------------- AIC 逻辑（AI Core） --------------------
     // AIC 负责执行矩阵乘法的核心计算，并将中间结果写入 workspace
     if ASCEND_IS_AIC {
-        
-        // 计算尾块（不足一个完整 block）的 (M, N) 分块数量
-        // tileNum 为总 (M, N) 分块数，blockNum 为每个 block 处理的 (M, N) 块数
-        // 如果当前 tileNum 小于 blockNum，则全部为尾块；否则取余数部分
-        int64_t tailMNTileNum = tileNum < blockNum ? tileNum : tileNum % blockNum;
-        uint64_t totalMNTileNumInDP = tileNum - tailMNTileNum;
-        tileNum = totalMNTileNumInDP + tailMNTileNum * skKTileNum;
-        int64_t tailSKTotalTileNum = tailMNTileNum * skKTileNum;
-        
-        // 更新总 tile 数：原 tileNum 乘以 K 轴分片数，使循环覆盖所有 K 分片
-        tileNum = tileNum * skKTileNum;
-
-        // (M,N)块数较少时，增大K轴切分，提高并行度
-        if(tileNum <= blockNum / 2) {
-            skKTileNum = blockNum / tileNum;          // K轴切分数 = 总核数 / 块数
-            skKSingleCore = CeilDiv(k, skKTileNum);   // 每核处理K长度
-        } 
-        // (M,N)块数较多时，基于尾块计算切分，并向上取整保证整除
-        else {
-            skKTileNum = blockNum / (tileNum % blockNum);
-            skKSingleCore = CeilDiv(k, skKTileNum);
-            skKTileNum = CeilDiv(k, skKSingleCore);   // 反推实际切分数
-        }
-        
-        // 遍历当前核心负责的所有 tile（步长为 blockNum，实现任务轮流分配）
-        for (uint64_t tileIdx = curBlockIdx; tileIdx < tileNum; tileIdx += blockNum) {
+        // 遍历当前核心负责的所有 tile（步长为 usedCoreNum，实现任务轮流分配）
+        for (uint64_t tileIdx = curBlockIdx; tileIdx < tileNum; tileIdx += usedCoreNum) {
 
             // ----- 坐标重映射：从线性 tileIdx 解算出三维分块索引 -----
             
@@ -208,13 +213,15 @@ __global__ __aicore__ __mix__(1, 2) void MatmulKernel(
             }
 
             // 判断当前是否为SK场景（K轴切分），决定K轴块数
-            uint64_t curKTileNum = tool::CheckIsSkScene(tmpTileIdx, blockNum, tileNum) ? skKTileNum : 1;
+            // 仅当存在尾块（tailMNTileNum > 0）且位于最后一个循环批次时才切分K轴
+            const bool isSkTile = tool::CheckIsSkScene(tmpTileIdx, blockNum, tileNum) && tailMNTileNum > 0;
+            uint64_t curKTileNum = isSkTile ? skKTileNum : 1;
 
-            if (tool::CheckIsSkScene(tmpTileIdx, blockNum, tileNum)) { 
+            if (isSkTile) {
                 // SK场景：K轴分片 + (M,N)块来自尾块区
                 kTileIdx = (tmpTileIdx % usedCoreNum) % curKTileNum;
                 mnIdxInCurLoop = (tmpTileIdx % usedCoreNum) / curKTileNum + totalMNTileNumInDP;
-            } else { 
+            } else {
                 // DP场景：无K轴切分
                 kTileIdx = 0;
                 mnIdxInCurLoop = tmpTileIdx / curKTileNum;
@@ -227,7 +234,8 @@ __global__ __aicore__ __mix__(1, 2) void MatmulKernel(
             // ----- 根据是否为尾块，确定实际处理的矩阵维度（处理边界对齐）-----
             int64_t curM = mTileIdx == (mTileNum - 1) ? tailBaseM : baseM;
             int64_t curN = nTileIdx == (nTileNum - 1) ? tailBaseN : baseN;
-            int64_t curSK = kTileIdx == (skKTileNum - 1) ? tailKSingleCore : skKSingleCore;
+            // 当前K分片的实际长度：最后一个分片可能不足 skKSingleCore
+            int64_t curSK = kTileIdx == (curKTileNum - 1) ? k - (curKTileNum - 1) * skKSingleCore : skKSingleCore;
            
             // 后续 K 维度 L1/L0 层循环计算（此处省略具体实现）
             for (uint64_t iter0 = 0; iter0 < kL1TileNum; ++iter0) {
@@ -243,14 +251,14 @@ __global__ __aicore__ __mix__(1, 2) void MatmulKernel(
         // ----- AIV 侧的坐标重新设置（与 AIC 侧的映射规则保持一致）-----
         
         // newBlockIdx: 重新映射后的块索引（对应 M-N 平面上的块编号）
-        // 计算方式：当前核心索引 curBlockIdx 除以 (任务分配比 × K轴分片数)
+        // 计算方式：AscendC::GetBlockIdx() 除以 (任务分配比 × K轴分片数)
         // AscendC::GetTaskRatio() 获取任务分配比率（AIV 核心数 / AIC 核心数）
-        uint64_t newBlockIdx = curBlockIdx / (AscendC::GetTaskRatio() * skKTileNum);
+        uint64_t newBlockIdx = AscendC::GetBlockIdx() / (AscendC::GetTaskRatio() * skKTileNum);
         
         // kTileIdx: 重新映射后的 K 维度分块索引
         // 通过对 (任务分配比 × K轴分片数) 取模得到
-        uint64_t kTileIdx = curBlockIdx % (AscendC::GetTaskRatio() * skKTileNum);
-        uint64_t cGmIndex = newBlockIdx + (mTileNum * nTileNum - (mTileNum * nTileNum) % blockNum);
+        uint64_t kTileIdx = AscendC::GetBlockIdx() % (AscendC::GetTaskRatio() * skKTileNum);
+        uint64_t cGmIndex = newBlockIdx + totalMNTileNumInDP;
         uint64_t mTileIdx = cGmIndex / nTileNum;
         uint64_t nTileIdx = cGmIndex % nTileNum;
         
