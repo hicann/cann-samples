@@ -22,6 +22,9 @@ def verify_result(output, golden):
     # 1ulp对比方式
     output = np.fromfile(output, dtype=data_type).view(np.int8)
     golden = np.fromfile(golden, dtype=data_type).view(np.int8)
+    if output.size != golden.size:
+        print("size mismatch: output=%d, golden=%d" % (output.size, golden.size))
+        return False
     diff_results = np.abs(np.subtract(output, golden))
     diff_indices = np.where(diff_results > 1)[0]
 
