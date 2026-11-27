@@ -20,9 +20,13 @@ def gen_golden_data():
     m = 512
     n = 128
     k = 128
-    input_a = np.random.randint(1, 10, [m, k]).astype(np.float16)
-    input_b = np.random.randint(1, 10, [k, n]).astype(np.float16)
+    input_a = np.random.randint(-10, 10, [m, k]).astype(np.float16)
+    input_b = np.random.randint(-10, 10, [k, n]).astype(np.float16)
     input_bias = np.random.randint(1, 10, [n]).astype(np.float32)
+    # Guarantee both activation branches are exercised for every random draw.
+    input_a[0, :] = -1
+    input_a[1, :] = 1
+    input_b[:, 0] = 1
     alpha = 0.001
     golden = (
         np.matmul(input_a.astype(np.float32), input_b.astype(np.float32)) + input_bias
