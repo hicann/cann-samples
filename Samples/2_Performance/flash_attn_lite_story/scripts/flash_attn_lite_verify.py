@@ -30,7 +30,7 @@ S 可为任意正整数；输入输出文件都按逻辑长度紧凑保存，不
 环境变量:
   FA_VERIFY_BACKEND = auto|torch|numpy
   FA_VERIFY_THREADS = N
-  FA_VERIFY_QUERY_BLOCK = N
+  FA_VERIFY_QUERY_BLOCK = N（默认及最大值为 128）
   FA_VERIFY_FORCE_NUMPY = 1
   FA_VERIFY_LOW_PRECISION_BASELINE = 1
   FA_CAUSAL_MASK = 1
@@ -131,6 +131,9 @@ LOW_PRECISION_BASELINE_MULTIPLIER = 2.0
 PRINT_ROWS = 4
 PRINT_COLS = 4
 
+# 限制注意力矩阵的 Query 行数，避免长序列校验占用过多内存。
+MAX_QUERY_BLOCK = 128
+
 
 def read_bf16(path: str, shape, msg_ctx: str = "") -> np.ndarray:
     """读取行主序 raw BF16 文件, 并返回指定 shape 的 FP32 ndarray."""
@@ -150,17 +153,17 @@ def read_bf16(path: str, shape, msg_ctx: str = "") -> np.ndarray:
 
 
 def _query_block_size(seq_len: int) -> int:
-    """解析 Query 分块大小；未设置时使用完整序列。"""
+    """解析 Query 分块大小；默认及最大值为 MAX_QUERY_BLOCK。"""
     query_block_env = os.environ.get("FA_VERIFY_QUERY_BLOCK", "").strip()
     if not query_block_env:
-        return seq_len
+        return min(seq_len, MAX_QUERY_BLOCK)
     try:
         query_block = int(query_block_env)
     except ValueError as e:
         raise ValueError("FA_VERIFY_QUERY_BLOCK 必须是正整数") from e
     if query_block <= 0:
         raise ValueError("FA_VERIFY_QUERY_BLOCK 必须是正整数")
-    return query_block
+    return min(query_block, seq_len, MAX_QUERY_BLOCK)
 
 
 def compute_golden_torch(qf: np.ndarray, kf: np.ndarray, vf: np.ndarray,

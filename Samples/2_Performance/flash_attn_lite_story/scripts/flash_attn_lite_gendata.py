@@ -15,6 +15,7 @@
 
 使用 numpy 生成 Q/K/V, 并以行主序 raw BF16 写入文件. BF16 转换优先使用
 ml_dtypes, 否则使用 round-to-nearest-even 位运算.
+每次运行以当前系统时间的纳秒时间戳为种子，并在日志中记录种子。
 
 用法:
     python3 flash_attn_lite_gendata.py <data_dir> <B> <N> <S> <D>
@@ -72,7 +73,8 @@ def main() -> int:
         print(f"错误: B/N/S/D 必须为正整数，得到 B={b} N={n} S={s} D={d}", file=sys.stderr)
         return 1
     os.makedirs(data_dir, exist_ok=True)
-    rng = np.random.default_rng(20260709)
+    seed = time.time_ns()
+    rng = np.random.default_rng(seed)
 
     if _HAS_ML_DTYPES:
         bf16_tag = "ml_dtypes"
@@ -92,7 +94,7 @@ def main() -> int:
 
     dt = time.perf_counter() - t0
     print(
-        f"gendata: B={b} N={n} S={s} D={d} -> {{q,k,v}}.bin "
+        f"gendata: B={b} N={n} S={s} D={d} seed={seed} -> {{q,k,v}}.bin "
         f"(bf16/{bf16_tag}, {b*n*s*d*2} bytes each) {dt:.3f}s"
     )
     return 0
