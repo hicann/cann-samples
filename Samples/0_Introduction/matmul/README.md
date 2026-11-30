@@ -25,7 +25,17 @@ NPU ARCH 3510
 - k: 矩阵乘中左矩阵的列/右矩阵的行
 - n: 矩阵乘中右矩阵的列
 
-算子Kernel支持Dtype模板参数，目前支持FLOAT16/BFLOAT16/FLOAT32
+算子Kernel支持Dtype模板参数，目前支持FLOAT16/BFLOAT16/FLOAT32。
+
+> **说明**：本样例的运行入口目前只实例化 BFLOAT16（`MatmulKernel<bfloat16_t>`），host 侧输入输出缓冲、
+> 数据生成脚本与结果校验也都按 BF16 处理。若要验证 FLOAT16 或 FLOAT32，需要同时修改 `main.asc` 中的
+> 模板实例化、host 缓冲类型与结果校验逻辑，当前没有运行时 dtype 选择参数。
+
+## 维度约束
+
+m、k、n 必须为正整数，且 `m*k`、`k*n`、`m*n` 的元素数与对应字节数必须在 size_t 可表示范围内、
+并小于 `std::vector<uint16_t>` 可分配上限。超出范围时样例会在申请 host/device 缓冲前直接报错退出，
+不会以 int 回绕后的尺寸继续运行。
 
 ## 编译运行
 
