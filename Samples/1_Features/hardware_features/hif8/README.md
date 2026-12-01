@@ -68,6 +68,8 @@ AscendC::DataCopy(yGm, yOutput, TOTAL_LENGTH);
   ./quantize_hif8_demo  # 执行编译生成的可执行程序，执行样例
   python3 scripts/verify_result.py output/output_y.bin output/golden_y.bin   # 验证输出结果是否正确，确认算法逻辑正确
   ```
+  验证脚本需要两个文件路径，可用 `python3 scripts/verify_result.py --help` 查看用法。输入为空时会报告错误。
+
   如果看到以下执行结果，说明精度对比成功。
   ```bash
   test pass
