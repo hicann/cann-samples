@@ -72,13 +72,13 @@ else:
     _TORCH_IMPORT_ERR = None
 
 
-def _resolve_backend() -> str:
+def resolve_backend() -> str:
     """根据环境变量和 torch 可用性选择后端."""
-    forced = os.environ.get("FA_VERIFY_FORCE_NUMPY", "").strip()
+    forced = _env_enabled("FA_VERIFY_FORCE_NUMPY")
     backend_env = os.environ.get("FA_VERIFY_BACKEND", "auto").strip().lower()
 
     # 优先处理向后兼容的旧别名.
-    if forced in ("1", "true", "yes", "on"):
+    if forced:
         return "numpy"
     if backend_env == "numpy":
         return "numpy"
@@ -95,12 +95,17 @@ def _resolve_backend() -> str:
     return "torch" if _HAS_TORCH else "numpy"
 
 
+_resolve_backend = resolve_backend
+
 # 模块加载时确定 Golden 后端.
-_BACKEND = _resolve_backend()
+_BACKEND = resolve_backend()
 
 if _HAS_TORCH and (_BACKEND == "torch" or _USE_LOW_PRECISION_BASELINE):
     torch.set_num_threads(_VERIFY_THREADS)
-    torch.set_num_interop_threads(1)
+    try:
+        torch.set_num_interop_threads(1)
+    except RuntimeError:
+        pass
 
 
 # BF16 读取优先使用 ml_dtypes, 未安装时用位运算转为 FP32.
@@ -166,8 +171,9 @@ def _query_block_size(seq_len: int) -> int:
     return min(query_block, seq_len, MAX_QUERY_BLOCK)
 
 
-def compute_golden_torch(qf: np.ndarray, kf: np.ndarray, vf: np.ndarray,
-                         scale: float) -> np.ndarray:
+def compute_golden_torch(
+    qf: np.ndarray, kf: np.ndarray, vf: np.ndarray, scale: float
+) -> np.ndarray:
     """按展平 shape=(B*N,S,D) 使用 torch FP32 计算 Attention Golden."""
     # from_numpy 与 tensor 共享内存, 后续仅读取输入.
     q = torch.from_numpy(qf)
@@ -181,7 +187,9 @@ def compute_golden_torch(qf: np.ndarray, kf: np.ndarray, vf: np.ndarray,
     for row_begin in range(0, q.shape[1], query_block):
         row_end = min(row_begin + query_block, q.shape[1])
         key_end = row_end if _CAUSAL_MASK else q.shape[1]
-        scores = (q[:, row_begin:row_end] @ k[:, :key_end].transpose(-2, -1)).mul_(scale)
+        scores = (q[:, row_begin:row_end] @ k[:, :key_end].transpose(-2, -1)).mul_(
+            scale
+        )
         if _CAUSAL_MASK:
             query_index = torch.arange(row_begin, row_end).unsqueeze(1)
             key_index = torch.arange(key_end).unsqueeze(0)
@@ -193,9 +201,9 @@ def compute_golden_torch(qf: np.ndarray, kf: np.ndarray, vf: np.ndarray,
     return o.contiguous().numpy()
 
 
-def compute_low_precision_baseline_torch(qf: np.ndarray, kf: np.ndarray,
-                                         vf: np.ndarray,
-                                         scale: float) -> np.ndarray:
+def compute_low_precision_baseline_torch(
+    qf: np.ndarray, kf: np.ndarray, vf: np.ndarray, scale: float
+) -> np.ndarray:
     """按展平 shape=(B*N,S,D) 使用 Torch BF16 计算低精度 Attention 基线.
 
     参考 FlashAttention 的低精度基线：保留 BF16 输入和中间结果，
@@ -224,8 +232,9 @@ def compute_low_precision_baseline_torch(qf: np.ndarray, kf: np.ndarray,
     return o.float().contiguous().numpy()
 
 
-def compute_golden_numpy(qf: np.ndarray, kf: np.ndarray, vf: np.ndarray,
-                         scale: float) -> np.ndarray:
+def compute_golden_numpy(
+    qf: np.ndarray, kf: np.ndarray, vf: np.ndarray, scale: float
+) -> np.ndarray:
     """按展平 shape=(B*N,S,D) 使用 numpy FP32 计算 Attention Golden."""
     query_block = _query_block_size(qf.shape[1])
     o = np.empty_like(qf)
@@ -251,42 +260,39 @@ def compute_golden(qf: np.ndarray, kf: np.ndarray, vf: np.ndarray, scale: float)
     return compute_golden_numpy(qf, kf, vf, scale)
 
 
-def compare_mixed_precision(npu_fp32: np.ndarray, golden_fp32: np.ndarray,
-                            head_num: int):
-    """逐元素执行 |npu-golden| <= atol + rtol * |golden| 比对."""
-    tot = int(npu_fp32.size)
-    abs_err = np.abs(npu_fp32 - golden_fp32)
-    tol = COMPARE_ATOL + COMPARE_RTOL * np.abs(golden_fp32)
-    ok = abs_err <= tol
-    fail_count = int(np.count_nonzero(~ok))
+def _validate_mixed_precision_inputs(
+    npu_fp32: np.ndarray, golden_fp32: np.ndarray, head_num: int
+):
+    """校验混合精度比对输入形状、维度与有限性，不合法时返回错误报告行."""
+    if npu_fp32.shape != golden_fp32.shape:
+        return [f"比对：shape 不一致，NPU={npu_fp32.shape} Golden={golden_fp32.shape}"]
+    if npu_fp32.size == 0:
+        return ["比对：待比对张量为空"]
+    if head_num <= 0:
+        return [f"比对：head_num 必须为正整数，得到 {head_num}"]
 
-    # denom 避免 |golden|=0, 与 C++ max(|golden|, float_min) 一致.
-    denom_min = float(np.finfo(np.float32).tiny)  # ~1.18e-38, 等价于 C++ numeric_limits::min.
-    denom = np.maximum(np.abs(golden_fp32), denom_min)
-    rel_err = abs_err / denom
+    npu_finite = np.isfinite(npu_fp32)
+    golden_finite = np.isfinite(golden_fp32)
+    if not (npu_finite.all() and golden_finite.all()):
+        npu_non_finite = int(np.count_nonzero(~npu_finite))
+        golden_non_finite = int(np.count_nonzero(~golden_finite))
+        return [
+            f"比对：NPU 或 FP32 Golden 中存在 NaN/Inf"
+            f"（NPU 非有限数={npu_non_finite}，Golden 非有限数={golden_non_finite}）"
+        ]
+    return None
 
-    max_abs_idx = int(np.argmax(abs_err.reshape(-1)))
-    max_abs_err = float(abs_err.reshape(-1)[max_abs_idx])
-    max_rel_err = float(np.max(rel_err))
-    max_abs_pos = np.unravel_index(max_abs_idx, npu_fp32.shape)  # (bn, i, d)
-    max_abs_b = max_abs_pos[0] // head_num
-    max_abs_n = max_abs_pos[0] % head_num
 
-    lines = []
-    lines.append(
-        f"比对：总元素={tot} 失败={fail_count} "
-        f"最大绝对误差={max_abs_err:.6e} @idx={max_abs_idx}"
-        f"(b={max_abs_b}, n={max_abs_n}, row={max_abs_pos[1]}, col={max_abs_pos[2]}) "
-        f"最大相对误差={max_rel_err:.6e}（rtol={COMPARE_RTOL} atol={COMPARE_ATOL}）"
-    )
-
-    # 展平维的第 0 项对应 (b=0,n=0).
+def _format_preview_lines(
+    npu_fp32: np.ndarray, golden_fp32: np.ndarray, ok: np.ndarray
+):
+    """格式化前 PRINT_ROWS x PRINT_COLS 个元素（b=0, n=0）的比对详情."""
     _, seq_len, head_dim = npu_fp32.shape
-    r = min(PRINT_ROWS, seq_len)
-    c = min(PRINT_COLS, head_dim)
-    lines.append(f"前 {r}x{c} O 元素（b=0, n=0）：")
-    for i in range(r):
-        for j in range(c):
+    rows = min(PRINT_ROWS, seq_len)
+    cols = min(PRINT_COLS, head_dim)
+    lines = [f"前 {rows}x{cols} O 元素（b=0, n=0）："]
+    for i in range(rows):
+        for j in range(cols):
             a = float(npu_fp32[0, i, j])
             g = float(golden_fp32[0, i, j])
             tag = "OK" if ok[0, i, j] else "FAIL"
@@ -294,15 +300,52 @@ def compare_mixed_precision(npu_fp32: np.ndarray, golden_fp32: np.ndarray,
                 f"  [{i:3d},{j:3d}] npu={a:13.6e} golden={g:13.6e} "
                 f"abs={abs(a - g):13.6e} {tag}"
             )
-
-    passed = fail_count == 0
-    return passed, lines
+    return lines
 
 
-def compare_low_precision_baseline(npu_fp32: np.ndarray,
-                                   golden_fp32: np.ndarray,
-                                   baseline_fp32: np.ndarray,
-                                   head_num: int):
+def compare_mixed_precision(
+    npu_fp32: np.ndarray, golden_fp32: np.ndarray, head_num: int
+):
+    """逐元素执行 |npu-golden| <= atol + rtol * |golden| 比对."""
+    error_lines = _validate_mixed_precision_inputs(npu_fp32, golden_fp32, head_num)
+    if error_lines is not None:
+        return False, error_lines
+
+    tot = int(npu_fp32.size)
+    abs_err = np.abs(npu_fp32 - golden_fp32)
+    tol = COMPARE_ATOL + COMPARE_RTOL * np.abs(golden_fp32)
+    ok = abs_err <= tol
+    fail_count = int(np.count_nonzero(~ok))
+
+    # denom 避免 |golden|=0, 与 C++ max(|golden|, float_min) 一致.
+    denom_min = float(
+        np.finfo(np.float32).tiny
+    )  # ~1.18e-38, 等价于 C++ numeric_limits::min.
+    denom = np.maximum(np.abs(golden_fp32), denom_min)
+    rel_err = abs_err / denom
+
+    max_abs_idx = int(np.argmax(abs_err.reshape(-1)))
+    max_abs_err = float(abs_err.reshape(-1)[max_abs_idx])
+    max_rel_err = float(np.max(rel_err))
+    max_abs_pos = np.unravel_index(max_abs_idx, npu_fp32.shape)  # (bn, i, d)
+    max_abs_b, max_abs_n = divmod(max_abs_pos[0], head_num)
+
+    lines = [
+        f"比对：总元素={tot} 失败={fail_count} "
+        f"最大绝对误差={max_abs_err:.6e} @idx={max_abs_idx}"
+        f"(b={max_abs_b}, n={max_abs_n}, row={max_abs_pos[1]}, col={max_abs_pos[2]}) "
+        f"最大相对误差={max_rel_err:.6e}（rtol={COMPARE_RTOL} atol={COMPARE_ATOL}）"
+    ]
+    lines.extend(_format_preview_lines(npu_fp32, golden_fp32, ok))
+    return fail_count == 0, lines
+
+
+def compare_low_precision_baseline(
+    npu_fp32: np.ndarray,
+    golden_fp32: np.ndarray,
+    baseline_fp32: np.ndarray,
+    head_num: int,
+):
     """比较 NPU 与 BF16 基线相对 FP32 Golden 的最大绝对误差."""
     finite = (
         np.isfinite(npu_fp32).all()
@@ -319,8 +362,11 @@ def compare_low_precision_baseline(npu_fp32: np.ndarray,
     npu_max = float(npu_abs_err.reshape(-1)[npu_max_idx])
     baseline_max = float(baseline_abs_err.reshape(-1)[baseline_max_idx])
     limit = LOW_PRECISION_BASELINE_MULTIPLIER * baseline_max
-    ratio = npu_max / baseline_max if baseline_max > 0.0 else (
-        0.0 if npu_max == 0.0 else float("inf"))
+    ratio = (
+        npu_max / baseline_max
+        if baseline_max > 0.0
+        else (0.0 if npu_max == 0.0 else float("inf"))
+    )
     npu_max_pos = np.unravel_index(npu_max_idx, npu_fp32.shape)
     baseline_max_pos = np.unravel_index(baseline_max_idx, baseline_fp32.shape)
     npu_max_b, npu_max_n = divmod(npu_max_pos[0], head_num)
@@ -345,12 +391,18 @@ def main() -> int:
         return 1
 
     data_dir = sys.argv[1]
-    b = int(sys.argv[2])
-    n = int(sys.argv[3])
-    s = int(sys.argv[4])
-    d = int(sys.argv[5])
+    try:
+        b = int(sys.argv[2])
+        n = int(sys.argv[3])
+        s = int(sys.argv[4])
+        d = int(sys.argv[5])
+    except ValueError:
+        print("错误: B/N/S/D 必须是整数", file=sys.stderr)
+        return 1
     if b <= 0 or n <= 0 or s <= 0 or d <= 0:
-        print(f"错误: B/N/S/D 必须为正整数，得到 B={b} N={n} S={s} D={d}", file=sys.stderr)
+        print(
+            f"错误: B/N/S/D 必须为正整数，得到 B={b} N={n} S={s} D={d}", file=sys.stderr
+        )
         return 1
     if _USE_LOW_PRECISION_BASELINE and not _HAS_TORCH:
         print(
@@ -362,11 +414,9 @@ def main() -> int:
 
     # 记录实际 Golden 后端及 BF16 路径.
     wanted = os.environ.get("FA_VERIFY_BACKEND", "auto").strip().lower()
-    forced_np = os.environ.get("FA_VERIFY_FORCE_NUMPY", "").strip() in (
-        "1", "true", "yes", "on")
+    forced_np = _env_enabled("FA_VERIFY_FORCE_NUMPY")
     passive_np = (
-        _BACKEND == "numpy" and not _HAS_TORCH
-        and wanted != "numpy" and not forced_np
+        _BACKEND == "numpy" and not _HAS_TORCH and wanted != "numpy" and not forced_np
     )
     if _BACKEND == "torch":
         print(f"verify: backend=torch({torch.get_num_threads()} threads)")
@@ -398,7 +448,9 @@ def main() -> int:
         qf = read_bf16(os.path.join(data_dir, "q.bin"), flat_shape, "Q")
         kf = read_bf16(os.path.join(data_dir, "k.bin"), flat_shape, "K")
         vf = read_bf16(os.path.join(data_dir, "v.bin"), flat_shape, "V")
-        npu_fp32 = read_bf16(os.path.join(data_dir, "npuout_o.bin"), flat_shape, "NPU O")
+        npu_fp32 = read_bf16(
+            os.path.join(data_dir, "npuout_o.bin"), flat_shape, "NPU O"
+        )
         t_read = time.perf_counter() - t0
     except (OSError, ValueError) as e:
         print(f"读取输入失败：{e}", file=sys.stderr)
@@ -419,7 +471,7 @@ def main() -> int:
     print(
         f"verify: 读入 {t_read:.3f}s，Golden(Q@Kᵀ→softmax→P@V, "
         f"causal={'true' if _CAUSAL_MASK else 'false'}, fp32/{backend_tag}) "
-        f"{t_golden:.3f}s -> golden_o.bin(FP32, {b*n*s*d*4} bytes，B={b} N={n})"
+        f"{t_golden:.3f}s -> golden_o.bin(FP32, {b * n * s * d * 4} bytes，B={b} N={n})"
     )
 
     if _USE_LOW_PRECISION_BASELINE:
@@ -432,7 +484,8 @@ def main() -> int:
         t_baseline = time.perf_counter() - t0
         print(f"verify: Torch BF16 低精度基线 {t_baseline:.3f}s")
         passed, report_lines = compare_low_precision_baseline(
-            npu_fp32, o_golden_fp32, baseline_fp32, n)
+            npu_fp32, o_golden_fp32, baseline_fp32, n
+        )
     else:
         passed, report_lines = compare_mixed_precision(npu_fp32, o_golden_fp32, n)
     print("\n".join(report_lines))
