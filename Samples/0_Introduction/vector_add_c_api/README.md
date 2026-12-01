@@ -16,9 +16,15 @@ NPU ARCH dav-2201
 
 ## 参数说明
 
-- totalLength: 向量长度
+样例默认处理 409600 个 FLOAT32 元素，程序入口从源码中的固定参数读取长度。
 
-算子Kernel目前支持FLOAT32
+如需测试其他正数长度，例如 8192 个元素，将 [main.asc](main.asc) 的 `main()` 中的调用修改为：
+
+```cpp
+int result = run_vector_add(stream, 8192);
+```
+
+保存后，在项目根目录运行下文的 `cmake --build build --target vector_add_c_api`，再运行重新生成的可执行文件。
 
 ## 编译运行
 
