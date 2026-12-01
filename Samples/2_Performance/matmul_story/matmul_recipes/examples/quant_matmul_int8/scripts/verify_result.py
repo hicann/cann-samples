@@ -54,6 +54,16 @@ def _print_large_tensor_summary(golden_tensor: torch.Tensor, npu_output_tensor: 
 
 
 def verify_result(m, n):
+    if m <= 0 or n <= 0:
+        raise ValueError(f"matrix dimensions must be positive, got m={m}, n={n}")
+    expected_bytes = m * n * np.dtype(DATA_TYPE).itemsize
+    output_bytes = os.path.getsize("./output/npu_out.bin")
+    golden_bytes = os.path.getsize("./output/cpu_output.bin")
+    if output_bytes != expected_bytes or golden_bytes != expected_bytes:
+        raise ValueError(
+            f"binary size mismatch: expected={expected_bytes}, "
+            f"npu={output_bytes}, cpu={golden_bytes}"
+        )
     output = np.fromfile("./output/npu_out.bin", dtype=DATA_TYPE)
     golden = np.fromfile("./output/cpu_output.bin", dtype=DATA_TYPE)
 
