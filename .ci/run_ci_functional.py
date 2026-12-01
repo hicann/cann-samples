@@ -274,8 +274,11 @@ def main() -> int:
     args = parser.parse_args()
 
     manifest_path = REPO_ROOT / args.manifest
-    ensure_path_exists(manifest_path, "Manifest")
-    manifest = load_manifest(manifest_path)
+    try:
+        manifest = load_manifest(manifest_path)
+    except (OSError, ValueError, yaml.YAMLError) as exc:
+        print(f"Cannot read manifest {manifest_path}: {exc}", file=sys.stderr)
+        return 2
 
     artifact_root = REPO_ROOT / args.artifacts_dir if args.artifacts_dir else None
     if artifact_root is not None:
