@@ -70,6 +70,21 @@ class MoeResultVerificationTest(unittest.TestCase):
                     (self.data / actual).write_bytes(np.asarray(data, dtype=dtype).tobytes())
                     self.run_verifier(1)
 
+    def test_matching_token_counts_must_cover_all_eight_experts(self):
+        golden, actual, dtype, _ = ARTIFACTS["token_count"]
+        for count in (0, 7, 9):
+            with self.subTest(count=count):
+                content = np.zeros(count, dtype=dtype).tobytes()
+                (self.data / golden).write_bytes(content)
+                (self.data / actual).write_bytes(content)
+                result = self.run_verifier(1)
+                self.assertIn("expected 8 elements", result.stdout)
+
+        content = np.zeros(8, dtype=dtype).tobytes()
+        (self.data / golden).write_bytes(content)
+        (self.data / actual).write_bytes(content)
+        self.run_verifier(0)
+
     def test_partial_elements_are_rejected_in_either_file(self):
         for name, (golden, actual, dtype, values) in ARTIFACTS.items():
             for filename in (golden, actual):

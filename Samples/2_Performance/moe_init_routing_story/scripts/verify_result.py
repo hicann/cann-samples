@@ -28,13 +28,18 @@ def _find_project_root():
 _PROJECT_ROOT = _find_project_root()
 _DEFAULT_OUTPUT_DIR = os.path.join(_PROJECT_ROOT, "build", "Samples",
                                     "2_Performance", "moe_init_routing_story")
+EXPERT_COUNT = 8  # The sample uses experts [0, 8) in gen_data.py and the host code.
 
 
-def read_binary(file_path, dtype):
+def read_binary(file_path, dtype, expected_count=None):
     if os.path.getsize(file_path) % numpy.dtype(dtype).itemsize != 0:
         print(f"Invalid binary size: {file_path}")
         return None
-    return numpy.fromfile(file_path, dtype=dtype)
+    data = numpy.fromfile(file_path, dtype=dtype)
+    if expected_count is not None and data.size != expected_count:
+        print(f"Invalid element count in {file_path}: expected {expected_count} elements, got {data.size}")
+        return None
+    return data
 
 
 def compare_result(actual_data, golden_data, name, verbose=False):
@@ -99,8 +104,8 @@ def verify_results(verbose=False):
     
     # verify expert_token_count
     if os.path.exists(golden_files['expert_token_count']) and os.path.exists(result_files['expert_token_count']):
-        golden = read_binary(golden_files['expert_token_count'], dtype=numpy.int64)
-        actual = read_binary(result_files['expert_token_count'], dtype=numpy.int64)
+        golden = read_binary(golden_files['expert_token_count'], dtype=numpy.int64, expected_count=EXPERT_COUNT)
+        actual = read_binary(result_files['expert_token_count'], dtype=numpy.int64, expected_count=EXPERT_COUNT)
         if not compare_result(actual, golden, 'TokenCount', verbose):
             all_passed = False
     else:
