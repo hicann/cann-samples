@@ -21,8 +21,13 @@ DATA_TYPE = np.float32
 
 def load_bf16_bin(file_path):
     # 读取原始字节
-    with open(file_path, 'rb') as f:
+    with open(file_path, "rb") as f:
         data_bytes = f.read()
+
+    if len(data_bytes) % 2 != 0:
+        raise ValueError(
+            f"BF16 binary file size must be a multiple of 2 bytes, got {len(data_bytes)}: {file_path}"
+        )
 
     # 转为 uint16 数组（每个 bf16 占 2 字节）
     uint16_array = np.frombuffer(data_bytes, dtype=np.uint16).copy()
@@ -43,64 +48,73 @@ def verify_result():
     print("golden:")
     print(golden)
 
+    if output.numel() == 0 or golden.numel() == 0:
+        print(
+            f"[ERROR] empty binary file: output={output.numel()}, golden={golden.numel()}"
+        )
+        return False
+
+    if output.numel() != golden.numel():
+        print(
+            f"[ERROR] element count mismatch: output={output.numel()}, golden={golden.numel()}"
+        )
+        return False
+
     output = output.float()
     golden = golden.float()
 
     # ------------------------------
-    # NaN mask
+    # 非有限值（NaN / Inf）检查
     # ------------------------------
-
-    output_nan = np.isnan(output)
-    golden_nan = np.isnan(golden)
-
-    both_nan = output_nan & golden_nan
-    nan_mismatch = output_nan ^ golden_nan
+    output_non_finite = ~torch.isfinite(output)
+    golden_non_finite = ~torch.isfinite(golden)
+    non_finite_mask = output_non_finite | golden_non_finite
+    non_finite_count = int(non_finite_mask.sum().item())
+    if non_finite_count > 0:
+        print(
+            f"[ERROR] non-finite values detected: count={non_finite_count}, "
+            f"output_non_finite={int(output_non_finite.sum().item())}, "
+            f"golden_non_finite={int(golden_non_finite.sum().item())}"
+        )
+        return False
 
     # ------------------------------
     # 数值误差
     # ------------------------------
-
-    diff = np.abs(output - golden)
-
-    # 误差位置
-    diff_mask = diff > 1
-
-    # 合并错误
-    error_mask = (diff_mask | nan_mismatch) & (~both_nan)
-
-    diff_indices = np.where(error_mask)[0]
+    diff = torch.abs(output - golden)
+    error_mask = diff > 1
+    diff_indices = torch.nonzero(error_mask, as_tuple=False).flatten()
 
     # ------------------------------
     # 打印前100个错误
     # ------------------------------
-
-    max_print = min(100, diff_indices.size)
-
+    error_count = int(diff_indices.numel())
+    max_print = min(100, error_count)
     for i in range(max_print):
-
-        idx = diff_indices[i]
-
-        golden_val = golden[idx]
-        output_val = output[idx]
-
+        idx = int(diff_indices[i].item())
+        golden_val = float(golden[idx].item())
+        output_val = float(output[idx].item())
+        abs_err = abs(output_val - golden_val)
         denom = max(abs(golden_val), 1e-12)
-
-        rdiff = abs(output_val - golden_val) / denom
-
+        rdiff = abs_err / denom
+        print(
+            f"data index: {idx:06d}, expected: {golden_val:.9f}, "
+            f"actual: {output_val:.9f}, abs: {abs_err:.6f}, rel: {rdiff:.6f}"
+        )
 
     # ------------------------------
     # error ratio
     # ------------------------------
+    total_count = int(golden.numel())
+    error_ratio = error_count / total_count
 
-    error_ratio = diff_indices.size / golden.numpy().size
-
-    print("error count:", diff_indices.size)
-    print("total count:", golden.numpy().size)
+    print("error count:", error_count)
+    print("total count:", total_count)
 
     return error_ratio <= ERROR_TOL
 
-if __name__ == "__main__":
 
+if __name__ == "__main__":
     try:
         res = verify_result()
         if not res:
@@ -110,4 +124,3 @@ if __name__ == "__main__":
     except Exception as e:
         print(e)
         sys.exit(1)
-

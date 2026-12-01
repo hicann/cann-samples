@@ -83,3 +83,73 @@ def test_verifier_accepts_equal_signed_zeros(tmp_path, sample_modules, monkeypat
     np.array([0], dtype=np.uint16).tofile(output / "golden_out.bin")
     np.array([0x8000], dtype=np.uint16).tofile(output / "npu_out.bin")
     assert verifier.verify_result() is True
+
+
+def test_reader_rejects_odd_byte_length_bf16_file(tmp_path, sample_modules):
+    _, verifier = sample_modules
+    path = tmp_path / "truncated.bin"
+    path.write_bytes(b"\x80\x3f\x00")
+    with pytest.raises(ValueError, match="multiple of 2 bytes"):
+        verifier.load_bf16_bin(path)
+
+
+def test_verifier_rejects_empty_binary_files(tmp_path, sample_modules, monkeypatch):
+    _, verifier = sample_modules
+    monkeypatch.chdir(tmp_path)
+    output = tmp_path / "output"
+    output.mkdir()
+    (output / "golden_out.bin").write_bytes(b"")
+    (output / "npu_out.bin").write_bytes(b"")
+    assert verifier.verify_result() is False
+
+
+def test_verifier_rejects_broadcastable_length_mismatch(
+    tmp_path, sample_modules, monkeypatch
+):
+    _, verifier = sample_modules
+    monkeypatch.chdir(tmp_path)
+    output = tmp_path / "output"
+    output.mkdir()
+    np.array([0x3F80] * 8, dtype=np.uint16).tofile(output / "golden_out.bin")
+    np.array([0x3F80], dtype=np.uint16).tofile(output / "npu_out.bin")
+    assert verifier.verify_result() is False
+
+
+@pytest.mark.parametrize(
+    ("golden_bits", "npu_bits"),
+    [
+        ([0x7FC0] * 4, [0x7FC0] * 4),  # both NaN
+        ([0x7F80] * 4, [0x7F80] * 4),  # both +Inf
+        ([0xFF80] * 4, [0xFF80] * 4),  # both -Inf
+        ([0x3F80] * 256, [0x7FC0] + [0x3F80] * 255),  # single NaN below ERROR_TOL ratio
+        (
+            [0x3F80] * 256,
+            [0x7F80] + [0x3F80] * 255,
+        ),  # single +Inf below ERROR_TOL ratio
+    ],
+)
+def test_verifier_rejects_non_finite_values(
+    tmp_path, sample_modules, monkeypatch, golden_bits, npu_bits
+):
+    _, verifier = sample_modules
+    monkeypatch.chdir(tmp_path)
+    output = tmp_path / "output"
+    output.mkdir()
+    np.array(golden_bits, dtype=np.uint16).tofile(output / "golden_out.bin")
+    np.array(npu_bits, dtype=np.uint16).tofile(output / "npu_out.bin")
+    assert verifier.verify_result() is False
+
+
+def test_verifier_prints_mismatch_details(
+    tmp_path, sample_modules, monkeypatch, capsys
+):
+    _, verifier = sample_modules
+    monkeypatch.chdir(tmp_path)
+    output = tmp_path / "output"
+    output.mkdir()
+    np.array([0x3F80, 0x4480], dtype=np.uint16).tofile(output / "golden_out.bin")
+    np.array([0x3F80, 0x4481], dtype=np.uint16).tofile(output / "npu_out.bin")
+    assert verifier.verify_result() is False
+    captured = capsys.readouterr().out
+    assert "data index: 000001" in captured
+    assert "abs: 8.000000" in captured
