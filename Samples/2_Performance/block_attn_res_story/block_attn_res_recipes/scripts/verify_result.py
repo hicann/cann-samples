@@ -120,7 +120,11 @@ def verify_file_sizes(root: str, mode: str, t: int, s: int, d: int) -> bool:
     for name, expected_bytes in outputs.items():
         for prefix in ("npu", "golden"):
             filename = os.path.join(root, "output", f"{prefix}_{name}.bin")
-            actual_bytes = os.path.getsize(filename)
+            try:
+                actual_bytes = os.path.getsize(filename)
+            except FileNotFoundError:
+                print(f"{prefix}_{name}: FAILED, file not found: {filename}")
+                return False
             if actual_bytes != expected_bytes:
                 print(f"{prefix}_{name}: FAILED, file size {actual_bytes} != {expected_bytes} bytes")
                 return False

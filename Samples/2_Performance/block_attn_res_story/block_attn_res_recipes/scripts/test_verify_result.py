@@ -26,36 +26,90 @@ import numpy as np
 from verify_result import CLOSE_TOLERANCES, bf16_to_fp32, compare
 
 
+def prepare_command(root):
+    return [
+        sys.executable,
+        str(Path(__file__).with_name("verify_result.py")),
+        "--root",
+        root,
+        "--mode",
+        "prepare",
+        "--t",
+        "1",
+        "--s",
+        "1",
+        "--d",
+        "1",
+    ]
+
+
 class ComparisonTest(unittest.TestCase):
     def test_cli_defaults_to_isclose_and_accepts_override(self):
-        script = Path(__file__).with_name("verify_result.py")
         with tempfile.TemporaryDirectory() as root:
             output = Path(root) / "output"
             output.mkdir()
             for name in ("numerator", "logit_max", "exp_sum"):
-                np.array([1e-6], dtype=np.float32).tofile(output / f"golden_prepare_{name}.bin")
-                np.array([1.1e-6], dtype=np.float32).tofile(output / f"npu_prepare_{name}.bin")
-            args = [sys.executable, str(script), "--root", root, "--mode", "prepare",
-                    "--t", "1", "--s", "1", "--d", "1"]
+                np.array([1e-6], dtype=np.float32).tofile(
+                    output / f"golden_prepare_{name}.bin"
+                )
+                np.array([1.1e-6], dtype=np.float32).tofile(
+                    output / f"npu_prepare_{name}.bin"
+                )
+            args = prepare_command(root)
             default = subprocess.run(args, capture_output=True, text=True)
             self.assertEqual(default.returncode, 0, default.stdout + default.stderr)
             self.assertIn("standard=isclose", default.stdout)
-            strict = subprocess.run(args + ["--compare", "stat_rel_err"], capture_output=True, text=True)
+            strict = subprocess.run(
+                args + ["--compare", "stat_rel_err"], capture_output=True, text=True
+            )
             self.assertEqual(strict.returncode, 1, strict.stdout + strict.stderr)
             self.assertIn("standard=stat_rel_err", strict.stdout)
+
+    def test_missing_output_reports_failure_without_traceback(self):
+        with tempfile.TemporaryDirectory() as root:
+            output = Path(root) / "output"
+            output.mkdir()
+            for prefix, field in itertools.product(
+                ("npu", "golden"), ("numerator", "logit_max", "exp_sum")
+            ):
+                if prefix == "npu" and field == "exp_sum":
+                    continue
+                np.array([1.0], dtype=np.float32).tofile(
+                    output / f"{prefix}_prepare_{field}.bin"
+                )
+
+            result = subprocess.run(
+                prepare_command(root),
+                capture_output=True,
+                text=True,
+            )
+
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("npu_prepare_exp_sum: FAILED, file not found:", result.stdout)
+        self.assertIn("block_attn_res_prepare: FAILED", result.stdout)
+        self.assertNotIn("Traceback", result.stdout + result.stderr)
 
     def test_old_transformer_checkout_is_skipped(self):
         with tempfile.TemporaryDirectory() as root:
             (Path(root) / "ops-transformer").mkdir()
             fake_script = Path(root) / "samples/scripts/test_verify_result.py"
             with mock.patch(__name__ + ".__file__", str(fake_script)):
-                with self.assertRaisesRegex(unittest.SkipTest, "lacks BlockAttnRes test assets"):
+                with self.assertRaisesRegex(
+                    unittest.SkipTest, "lacks BlockAttnRes test assets"
+                ):
                     TransformerAlignmentTest.setUpClass()
 
-    def check(self, actual, expected, dtype="float32", method="stat_rel_err", stage="update"):
+    def check(
+        self, actual, expected, dtype="float32", method="stat_rel_err", stage="update"
+    ):
         with contextlib.redirect_stdout(io.StringIO()):
-            return compare(f"{stage}/h", np.asarray(actual, dtype=np.float32),
-                           np.asarray(expected, dtype=np.float32), dtype, method)
+            return compare(
+                f"{stage}/h",
+                np.asarray(actual, dtype=np.float32),
+                np.asarray(expected, dtype=np.float32),
+                dtype,
+                method,
+            )
 
     def test_mean_and_max_are_both_required(self):
         self.assertTrue(self.check([1.00005], [1.0]))
@@ -85,8 +139,13 @@ class ComparisonTest(unittest.TestCase):
 
     def test_special_values_and_empty_match_ttk(self):
         for method in ("stat_rel_err", "isclose"):
-            self.assertTrue(self.check([np.nan, np.inf, -np.inf, -0.0],
-                                       [np.nan, np.inf, -np.inf, 0.0], method=method))
+            self.assertTrue(
+                self.check(
+                    [np.nan, np.inf, -np.inf, -0.0],
+                    [np.nan, np.inf, -np.inf, 0.0],
+                    method=method,
+                )
+            )
             self.assertFalse(self.check([np.inf], [-np.inf], method=method))
             self.assertFalse(self.check([np.nan], [0], method=method))
             self.assertTrue(self.check([], [], method=method))
@@ -103,24 +162,45 @@ class TransformerAlignmentTest(unittest.TestCase):
     def setUpClass(cls):
         cls.scripts = Path(__file__).resolve().parent
         # Optional source-checkout tests; installed samples remain standalone.
-        cls.transformer = next((p / "ops-transformer" for p in cls.scripts.parents
-                                if (p / "ops-transformer").is_dir()), None)
+        cls.transformer = next(
+            (
+                p / "ops-transformer"
+                for p in cls.scripts.parents
+                if (p / "ops-transformer").is_dir()
+            ),
+            None,
+        )
         if cls.transformer is None:
             raise unittest.SkipTest("sibling ops-transformer checkout is unavailable")
         required = [
             "block_attn_res_prepare/tests/st/arch35/ttk_kernel_block_attn_res_prepare.csv",
             "block_attn_res_update/tests/assets/spec.py",
-            *[f"block_attn_res_update/tests/st/arch35/ttk_{mode}_block_attn_res_update_st.csv"
-              for mode in ("kernel", "aclnn", "e2e")],
+            *[
+                f"block_attn_res_update/tests/st/arch35/ttk_{mode}_block_attn_res_update_st.csv"
+                for mode in ("kernel", "aclnn", "e2e")
+            ],
         ]
-        missing = [name for name in required if not (cls.transformer / "attention" / name).is_file()]
+        missing = [
+            name
+            for name in required
+            if not (cls.transformer / "attention" / name).is_file()
+        ]
         if missing:
-            raise unittest.SkipTest("ops-transformer checkout lacks BlockAttnRes test assets: " + ", ".join(missing))
+            raise unittest.SkipTest(
+                "ops-transformer checkout lacks BlockAttnRes test assets: "
+                + ", ".join(missing)
+            )
 
     def test_all_st_csv_tolerances(self):
         for stage, count in (("prepare", 3), ("update", 2)):
-            paths = list((self.transformer / "attention" / f"block_attn_res_{stage}" /
-                          "tests/st/arch35").glob("*.csv"))
+            paths = list(
+                (
+                    self.transformer
+                    / "attention"
+                    / f"block_attn_res_{stage}"
+                    / "tests/st/arch35"
+                ).glob("*.csv")
+            )
             self.assertTrue(paths)
             rtol, ptol, atol = CLOSE_TOLERANCES[stage]
             for path in paths:
@@ -128,11 +208,19 @@ class TransformerAlignmentTest(unittest.TestCase):
                     rows = list(csv.DictReader(stream))
                 self.assertTrue(rows)
                 for row in rows:
-                    self.assertEqual(ast.literal_eval(row["precision_tolerances"]),
-                                     tuple((rtol, ptol) for _ in range(count)), path.name)
+                    self.assertEqual(
+                        ast.literal_eval(row["precision_tolerances"]),
+                        tuple((rtol, ptol) for _ in range(count)),
+                        path.name,
+                    )
                     absolute = ast.literal_eval(row["absolute_precision"])
-                    self.assertEqual(absolute, tuple(atol for _ in range(count))
-                                     if isinstance(absolute, tuple) else atol, path.name)
+                    self.assertEqual(
+                        absolute,
+                        tuple(atol for _ in range(count))
+                        if isinstance(absolute, tuple)
+                        else atol,
+                        path.name,
+                    )
 
     def test_update_golden_matches_transformer(self):
         path = self.transformer / "attention/block_attn_res_update/tests/assets/spec.py"
@@ -144,20 +232,48 @@ class TransformerAlignmentTest(unittest.TestCase):
                 self.check_update_golden(module, root, d, seed)
 
     def check_update_golden(self, module, root, d, seed):
-        subprocess.run([sys.executable, str(self.scripts / "gen_data.py"),
-                        "--output", root, "--t", "3", "--n", "4", "--s", "2",
-                        "--d", str(d), "--valid-blocks", "3", "--slot", "1",
-                        "--seed", str(seed)], check=True)
+        subprocess.run(
+            [
+                sys.executable,
+                str(self.scripts / "gen_data.py"),
+                "--output",
+                root,
+                "--t",
+                "3",
+                "--n",
+                "4",
+                "--s",
+                "2",
+                "--d",
+                str(d),
+                "--valid-blocks",
+                "3",
+                "--slot",
+                "1",
+                "--seed",
+                str(seed),
+            ],
+            check=True,
+        )
         partial, h = module.BlockAttnResUpdateTestSpec.golden(
             self.load_case(root, "input", "partial_block").reshape(3, d),
-            bf16_to_fp32(self.load_case(root, "input", "delta", np.uint16)).reshape(3, d),
+            bf16_to_fp32(self.load_case(root, "input", "delta", np.uint16)).reshape(
+                3, d
+            ),
             self.load_case(root, "input", "pseudo_query").reshape(2, d)[1],
-            self.load_case(root, "output", "golden_prepare_numerator").reshape(2, 3, d)[1],
+            self.load_case(root, "output", "golden_prepare_numerator").reshape(2, 3, d)[
+                1
+            ],
             self.load_case(root, "output", "golden_prepare_logit_max").reshape(2, 3)[1],
-            self.load_case(root, "output", "golden_prepare_exp_sum").reshape(2, 3)[1])
-        np.testing.assert_array_equal(partial.ravel(), self.load_case(root, "output", "golden_update_partial"))
-        np.testing.assert_array_equal(h.ravel(), bf16_to_fp32(
-            self.load_case(root, "output", "golden_update_h", np.uint16)))
+            self.load_case(root, "output", "golden_prepare_exp_sum").reshape(2, 3)[1],
+        )
+        np.testing.assert_array_equal(
+            partial.ravel(), self.load_case(root, "output", "golden_update_partial")
+        )
+        np.testing.assert_array_equal(
+            h.ravel(),
+            bf16_to_fp32(self.load_case(root, "output", "golden_update_h", np.uint16)),
+        )
 
 
 if __name__ == "__main__":
