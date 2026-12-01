@@ -31,15 +31,34 @@ __host_aicore__ __inline__ R CeilDiv(T1 a, T2 b)
     if (rb == 0) {
         return std::numeric_limits<R>::max();
     }
-    // Overflow guard: if a + b - 1 wraps around, return max
-    if (ra + rb - 1 < ra) {
-        return std::numeric_limits<R>::max();
+    if constexpr (std::is_signed<R>::value) {
+        if (rb < 0) {
+            return std::numeric_limits<R>::max();
+        }
+        if (ra <= 0) {
+            return static_cast<R>(ra / rb);
+        }
+    } else if (ra == 0) {
+        return static_cast<R>(0);
     }
-    return (ra + rb - 1) / rb;
+    return static_cast<R>((ra - 1) / rb + 1);
 }
 
 template <typename R = uint32_t, typename T1 = R, typename T2 = R>
 __host_aicore__ __inline__ R CeilAlign(T1 val, T2 align)
 {
-    return CeilDiv<R>(val, align) * static_cast<R>(align);
+    auto ralign = static_cast<R>(align);
+    if (ralign == 0) {
+        return static_cast<R>(0);
+    }
+    if constexpr (std::is_signed<R>::value) {
+        if (ralign < 0) {
+            return static_cast<R>(0);
+        }
+    }
+    R blocks = CeilDiv<R>(val, ralign);
+    if (blocks > std::numeric_limits<R>::max() / ralign) {
+        return std::numeric_limits<R>::max();
+    }
+    return static_cast<R>(blocks * ralign);
 }
