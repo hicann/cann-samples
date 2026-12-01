@@ -23,8 +23,8 @@ def load_checker():
     return module
 
 
-def command_file(tmp_path, text, status, stream):
-    path = tmp_path / "version-query-tool"
+def command_file(tmp_path, text, status, stream, name="version-query-tool"):
+    path = tmp_path / name
     path.write_text(f"#!{sys.executable}\nimport sys\nsys.{stream}.write({text!r})\nsys.exit({status})\n")
     path.chmod(0o755)
     return str(path)
@@ -52,6 +52,25 @@ def test_successful_query_versions_keep_existing_comparison(tmp_path, text, expe
     checker = load_checker()
     tool = command_file(tmp_path, text, 0, "stdout")
     assert checker.check_command(tool, min_version="3.10") is expected
+
+
+@pytest.mark.parametrize("version, minimum, accepted", [
+    ("3.16.0-rc1", "3.16.0", False),
+    ("3.16.0-rc1", "3.16", False),
+    ("3.16.0", "3.16.0", True),
+    ("3.16.0-1ubuntu1", "3.16.0", True),
+    ("3.16.0-rc1-1ubuntu1", "3.16.0", False),
+    ("3.17.0-rc1", "3.16.0", True),
+    ("3.15.9", "3.16.0", False),
+    ("3.16.0-rc2", "3.16.0-rc10", False),
+    ("3.16.0-rc10", "3.16.0-rc10", True),
+    ("3.16.0", "3.16.0-rc10", True),
+])
+def test_cmake_minimum_version(tmp_path, monkeypatch, version, minimum, accepted):
+    checker = load_checker()
+    command_file(tmp_path, f"cmake version {version}\n", 0, "stdout", name="cmake")
+    monkeypatch.setenv("PATH", str(tmp_path))
+    assert checker.check_command("cmake", min_version=minimum) is accepted
 
 
 def test_failed_unparseable_query_keeps_warning_fallback(tmp_path):

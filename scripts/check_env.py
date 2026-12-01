@@ -44,18 +44,25 @@ def _try_find_command(name):
     return shutil.which(name)
 
 
-def _parse_version(text):
-    match = re.search(r"(\d+(?:\.\d+)+)", text or "")
-    if not match:
-        return None
-    return tuple(int(p) for p in match.group(1).split("."))
+def _parse_version(text, *, cmake=False):
+    pattern = r"\d+(?:\.\d+)+"
+    if cmake:
+        pattern += r"(?:-rc\d+)?"
+    match = re.search(pattern, text or "")
+    return match.group() if match else None
 
 
 def _older_than(version, min_version):
-    n = max(len(version), len(min_version))
-    version = version + (0,) * (n - len(version))
-    min_version = min_version + (0,) * (n - len(min_version))
-    return version < min_version
+    release, _, rc = version.partition("-rc")
+    min_release, _, min_rc = min_version.partition("-rc")
+    parts = tuple(int(p) for p in release.split("."))
+    min_parts = tuple(int(p) for p in min_release.split("."))
+    n = max(len(parts), len(min_parts))
+    parts += (0,) * (n - len(parts))
+    min_parts += (0,) * (n - len(min_parts))
+    if parts != min_parts:
+        return parts < min_parts
+    return bool(rc) and (not min_rc or int(rc) < int(min_rc))
 
 
 def check_command(cmd_name, min_version=None, version_args=None):
@@ -92,8 +99,9 @@ def check_command(cmd_name, min_version=None, version_args=None):
 
 
 def _check_command_version(cmd_name, cmd_path, min_version, version_text):
-    version = _parse_version(version_text)
-    min_ver = _parse_version(min_version)
+    is_cmake = Path(cmd_name).name == "cmake"
+    version = _parse_version(version_text, cmake=is_cmake)
+    min_ver = _parse_version(min_version, cmake=is_cmake)
     if version is None:
         _logger.warning(
             f"  {WARN} `{cmd_name}` version could not be parsed from: "
@@ -106,14 +114,13 @@ def _check_command_version(cmd_name, cmd_path, min_version, version_text):
             "skipping version comparison"
         )
         return True
-    version_str = ".".join(map(str, version))
     if _older_than(version, min_ver):
         _logger.info(
             f"  {FAIL} `{cmd_name}` found at {cmd_path}  "
-            f"(version: {version_str}, required >= {min_version})"
+            f"(version: {version}, required >= {min_version})"
         )
         return False
-    _logger.info(f"  {PASS} `{cmd_name}` found at {cmd_path}  (version: {version_str})")
+    _logger.info(f"  {PASS} `{cmd_name}` found at {cmd_path}  (version: {version})")
     return True
 
 
