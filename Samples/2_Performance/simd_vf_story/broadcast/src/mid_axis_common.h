@@ -80,7 +80,7 @@ inline int RunMidAxisBroadcastCase(const char* caseName, MidAxisKernelLauncher l
         aBytesAligned,
     };
     launcher(stream, xDev.Get(), aDev.Get(), yDev.Get(), tiling);
-    aclrtSynchronizeStream(stream);
+    CheckAclStatus(aclrtSynchronizeStream(stream), "aclrtSynchronizeStream");
     yDev.CopyToHost(y);
 
     auto expected = [&](int idx) -> float {
@@ -89,6 +89,5 @@ inline int RunMidAxisBroadcastCase(const char* caseName, MidAxisKernelLauncher l
     int failed = CountMismatches(caseName, y, expected);
     PrintCaseResult(caseName, failed == 0 ? "OK" : "MISMATCH", MID_BRC_X_ELEMS, y, expected,
         {0, MID_BRC_N_HOST, MID_BRC_X_ELEMS - 1}, failed);
-    assert(failed == 0);
-    return 0;
+    return failed == 0 ? 0 : 1;
 }

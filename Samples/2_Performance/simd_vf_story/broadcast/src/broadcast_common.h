@@ -20,7 +20,6 @@
 #include "../../include/host_test_utils.h"
 #include "../../include/kernel_utils.h"
 
-#include <cassert>
 #include <cstdio>
 #include <vector>
 

@@ -74,7 +74,7 @@ inline int RunHeadAxisBroadcastCase(const char* caseName, HeadAxisKernelLauncher
         aBytesAligned,
     };
     launcher(stream, xDev.Get(), aDev.Get(), yDev.Get(), tiling);
-    aclrtSynchronizeStream(stream);
+    CheckAclStatus(aclrtSynchronizeStream(stream), "aclrtSynchronizeStream");
     yDev.CopyToHost(y);
 
     auto expected = [&](int idx) -> float {
@@ -83,6 +83,5 @@ inline int RunHeadAxisBroadcastCase(const char* caseName, HeadAxisKernelLauncher
     int failed = CountMismatches(caseName, y, expected);
     PrintCaseResult(caseName, failed == 0 ? "OK" : "MISMATCH", HEAD_BRC_X_ELEMS, y, expected,
         {0, HEAD_BRC_N_HOST, HEAD_BRC_X_ELEMS - 1}, failed);
-    assert(failed == 0);
-    return 0;
+    return failed == 0 ? 0 : 1;
 }
