@@ -11,6 +11,16 @@
 - 执行入口：[`../.ci/run_ci_functional.sh`](../.ci/run_ci_functional.sh)
 - Python runner：[`../.ci/run_ci_functional.py`](../.ci/run_ci_functional.py)
 
+## Host 回归
+
+SIMT Scatter 的数据生成回归可在仓库根目录运行：
+
+```bash
+python3 -m pytest -q tests/host/test_simt_scatter_data.py
+```
+
+该测试使用 NumPy 校验 `simt_scatter_story` 的输入文件、Golden 和 last-writer-wins 语义，无需 CANN SDK 或 NPU。
+
 ## YAML 契约
 
 顶层字段：
