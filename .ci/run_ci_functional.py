@@ -140,6 +140,21 @@ def validate_pass_criteria(criteria: Any) -> list[str]:
         or isinstance(criteria["exit_code"], bool)
     ):
         errors.append("pass_criteria.exit_code must be an integer")
+    if errors:
+        return errors
+    has_acceptance_condition = (
+        "exit_code" in criteria
+        or criteria.get("all_steps_exit_zero") is True
+        or any(
+            criteria.get(key)
+            for key in ("stdout_contains", "stdout_not_contains", "final_stdout_contains")
+        )
+    )
+    if not has_acceptance_condition:
+        errors.append(
+            "pass_criteria must contain at least one acceptance condition: "
+            "exit_code, all_steps_exit_zero=True, or a non-empty stdout assertion"
+        )
     return errors
 
 

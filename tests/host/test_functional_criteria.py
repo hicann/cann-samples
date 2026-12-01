@@ -157,3 +157,46 @@ def test_valid_typed_criteria_keep_expected_nonzero_exit(tmp_path):
     result = run_manifest(manifest)
     assert result.returncode == 0, result.stderr
     assert "[PASSED] valid_criteria" in result.stdout
+
+
+@pytest.mark.parametrize(
+    "criteria",
+    [
+        "missing",
+        {},
+        {"all_steps_exit_zero": False},
+        {"stdout_contains": [], "stdout_not_contains": []},
+    ],
+    ids=["missing", "empty", "all_steps_exit_zero_false", "empty_stdout_assertions"],
+)
+def test_pass_criteria_requires_an_acceptance_condition(tmp_path, criteria):
+    """An execution with no acceptance condition must be rejected before running steps."""
+    manifest = tmp_path / "manifest.yaml"
+    marker = tmp_path / "step_ran"
+    sample = {
+        "id": "no_acceptance_condition",
+        "steps": [
+            {
+                "name": "touch_marker",
+                "cwd": ".",
+                "cmd": [
+                    sys.executable,
+                    "-c",
+                    "from pathlib import Path; import sys; Path(sys.argv[1]).touch()",
+                    str(marker),
+                ],
+            }
+        ],
+    }
+    if criteria != "missing":
+        sample["pass_criteria"] = criteria
+    manifest.write_text(
+        yaml.safe_dump({"version": 1, "samples": [sample]}), encoding="utf-8"
+    )
+
+    result = run_manifest(manifest)
+
+    assert result.returncode == 1, result.stderr
+    assert "[FAILED] no_acceptance_condition" in result.stdout
+    assert "pass_criteria must contain at least one acceptance condition" in result.stdout
+    assert not marker.exists()
