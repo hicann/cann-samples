@@ -9,7 +9,7 @@
  */
 
 /*!
- * \file block_scheduler_gmm_aswt_with_tail_split.h
+ * \file quant_grouped_matmul_mx_block_scheduler_split_m.h
  * \brief
  */
 

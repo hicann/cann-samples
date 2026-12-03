@@ -9,7 +9,7 @@
  */
 
 /*!
- * \file quant_matmul_mx_kernel_base_impl.h
+ * \file quant_matmul_mx_kernel_impl_base.h
  * \brief TensorAPI version of the MXFP4 quantized matmul kernel.
  */
 
