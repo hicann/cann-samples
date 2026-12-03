@@ -310,6 +310,10 @@ python3 scripts/check_env.py
 
 
 
+Matmul profiling 脚本的公共基础设施位于 [`scripts/matmul_profiling.py`](scripts/matmul_profiling.py)，统一维护 CSV 指标解析、msprof 执行和结果展示。各样例保留自己的候选算法、参数限制和数据布局处理。CMake 将公共工具安装到各样例产物目录，安装后的脚本可独立运行，无需引用其他 sample 或完整源码树。
+
+作为库导入 profiling 入口时，`parse_arguments(... --help)` 打印帮助并返回 `None`，`main(... --help)` 正常返回 `0`；仅直接执行脚本时，由最外层入口结束进程。
+
 ## 💬相关信息
 
 - [许可证](LICENSE)

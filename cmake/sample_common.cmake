@@ -16,3 +16,10 @@ macro(cann_sample_check_arch)
         return()
     endif()
 endmacro()
+
+# Bundle the shared infrastructure beside each entry point for standalone use.
+function(cann_sample_install_matmul_profiler destination)
+    install(FILES ${PROJECT_SOURCE_DIR}/scripts/matmul_profiling.py
+        DESTINATION ${destination} ${ARGN}
+    )
+endfunction()

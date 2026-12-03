@@ -10,7 +10,7 @@
 matmul_recipes/
 ├── CMakeLists.txt
 ├── README.md
-├── common/                           # 公共工具（host/kernel）
+├── common/                           # 公共工具（host/kernel）及 Host CSV 解析
 ├── include/                          # 共享头文件（block、kernel、policy、tile 等）
 └── examples/
     ├── quant_matmul_mxfp4/           # MXFP4 量化矩阵乘样例
@@ -70,3 +70,12 @@ matmul_recipes/
 ## 性能优化指南
 
 各样例涉及的模板实现及优化策略详见 [MX 量化矩阵乘算子性能优化指南](../docs/quant_matmul_mx_performance.md)。
+
+
+### Host profiling CSV 解析
+
+四个算法推荐脚本共用 common/matmul_profile_csv.py 枚举 PROF 目录、选择最新运行、定位 profiling CSV 并解析指标单位；
+公共七字段 schema 同时生成各脚本自己的冻结 ProfileMetrics 类型，保留公开类的模块归属和构造接口；
+各脚本仍保留原有公共函数入口与采样行选择规则。源码目录运行时从本专题的 common/
+加载该模块，CMake 安装时会将模块与对应推荐脚本放在同一目录，因此安装后的推荐命令
+无需设置 PYTHONPATH 或保留源码目录。
