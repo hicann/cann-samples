@@ -127,9 +127,15 @@ bool ReadBin(const std::string& path, size_t expectedBytes, std::vector<uint8_t>
         std::fprintf(stderr, "读取失败：%s\n", path.c_str());
         return false;
     }
-    std::fseek(file, 0, SEEK_END);
+    if (std::fseek(file, 0, SEEK_END) != 0) {
+        std::fclose(file);
+        return false;
+    }
     const long fileBytes = std::ftell(file);
-    std::fseek(file, 0, SEEK_SET);
+    if (std::fseek(file, 0, SEEK_SET) != 0) {
+        std::fclose(file);
+        return false;
+    }
     if (fileBytes < 0 || static_cast<uint64_t>(fileBytes) != expectedBytes) {
         std::fprintf(stderr, "文件字节数不符：%s，得到 %ld，期望 %zu\n", path.c_str(), fileBytes, expectedBytes);
         std::fclose(file);
