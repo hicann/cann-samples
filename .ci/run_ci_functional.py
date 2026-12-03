@@ -205,6 +205,14 @@ def select_samples(
     manifest: dict[str, Any], sample_ids: set[str] | None
 ) -> list[dict[str, Any]]:
     samples = manifest.get("samples", [])
+    if not isinstance(samples, list):
+        raise ValueError("samples must be a list")
+    for index, sample in enumerate(samples):
+        if not isinstance(sample, dict):
+            raise ValueError(f"samples[{index}] must be a mapping")
+        sample_id = sample.get("id")
+        if not isinstance(sample_id, str) or not sample_id.strip():
+            raise ValueError(f"samples[{index}].id must be a non-empty string")
     seen_ids: set[str] = set()
     duplicate_ids: set[str] = set()
     for sample in samples:
