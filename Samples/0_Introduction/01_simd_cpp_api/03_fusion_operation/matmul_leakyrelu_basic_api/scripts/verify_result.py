@@ -29,15 +29,16 @@ def verify_result(output, golden):
     different_element_results = np.isclose(output, golden, rtol=RELATIVE_TOL, atol=ABSOLUTE_TOL, equal_nan=True)
     different_element_indexes = np.where(~different_element_results)[0]
     for index, real_index in enumerate(different_element_indexes):
-        golden_data = golden[real_index]
-        output_data = output[real_index]
+        golden_data = float(golden[real_index])
+        output_data = float(output[real_index])
+        rdiff = abs(output_data - golden_data) / abs(golden_data) if golden_data != 0 else float("inf")
         print(
             "data index: %06d, expected: %-.9f, actual: %-.9f, rdiff: %-.6f"
             % (
                 real_index,
                 golden_data,
                 output_data,
-                abs(output_data - golden_data) / golden_data,
+                rdiff,
             )
         )
         if index == 100:
