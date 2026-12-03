@@ -71,9 +71,15 @@ bool ReadBin(const std::string& path, std::vector<uint16_t>& out)
         std::fprintf(stderr, "读取失败：%s\n", path.c_str());
         return false;
     }
-    std::fseek(f, 0, SEEK_END);
+    if (std::fseek(f, 0, SEEK_END) != 0) {
+        std::fclose(f);
+        return false;
+    }
     long bytes = std::ftell(f);
-    std::fseek(f, 0, SEEK_SET);
+    if (std::fseek(f, 0, SEEK_SET) != 0) {
+        std::fclose(f);
+        return false;
+    }
     if (bytes < 0 || bytes % static_cast<long>(sizeof(uint16_t)) != 0) {
         std::fclose(f);
         return false;
