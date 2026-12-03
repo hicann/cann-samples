@@ -562,7 +562,7 @@ __aicore__ inline void FABlockCube<TEMPLATE_ARGS>::IterateBmm2L1SplitN(mm2ResPos
         Buffer<BufferType::L1> mm2B = l1VBuffers.Get();
         mm2B.Wait<HardEvent::MTE1_MTE2>(); // 占用L1B
         LocalTensor<INPUT_T> mm2BTensor = mm2B.GetTensor<INPUT_T>();
-        uint64_t gmNOffset = n * baseN;
+        uint64_t gmNOffset = static_cast<uint64_t>(n) * static_cast<uint64_t>(baseN);
         if constexpr (isPa) {
             Position startPos;
             startPos.bIdx = runInfo.boIdx;
@@ -1216,8 +1216,8 @@ __aicore__ inline void FABlockCube<TEMPLATE_ARGS>::IterateBmm1Nz(
     }
 
     // 加载当前轮的右矩阵到L1
-    int64_t L1Boffset = s2SplitSize * constInfo.dSize;
-    int64_t gmSplitOffset = s2SplitSize * constInfo.mm1Kb;
+    int64_t L1Boffset = static_cast<int64_t>(s2SplitSize) * static_cast<int64_t>(constInfo.dSize);
+    int64_t gmSplitOffset = static_cast<int64_t>(s2SplitSize) * static_cast<int64_t>(constInfo.mm1Kb);
     mm1B = l1KBuffers.Get();
     mm1B.Wait<HardEvent::MTE1_MTE2>(); // 占用L1B
     LocalTensor<INPUT_T> mm1BTensor = mm1B.GetTensor<INPUT_T>();
@@ -1365,8 +1365,8 @@ __aicore__ inline void FABlockCube<TEMPLATE_ARGS>::IterateBmm2Nz(mm2ResPos &outp
                                                             runInfo.n2oIdx,
                                                             coordInfo[runInfo.taskIdMod3].s2Coord, 0);
     }
-    int64_t L1Boffset = s2SplitSize * constInfo.dSizeV;
-    int64_t gmSplitOffset = s2SplitSize * constInfo.mm2Kb;
+    int64_t L1Boffset = static_cast<int64_t>(s2SplitSize) * static_cast<int64_t>(constInfo.dSizeV);
+    int64_t gmSplitOffset = static_cast<int64_t>(s2SplitSize) * static_cast<int64_t>(constInfo.mm2Kb);
     if (runInfo.s2RealSize > s2SplitSize) {
         CopyToL1Nd2Nz<INPUT_T>(mm2BTensor, GetValueGm(runInfo, constInfo)[gmOffset], s2SplitSize,
                                 constInfo.dSizeV, constInfo.mm2Kb);
