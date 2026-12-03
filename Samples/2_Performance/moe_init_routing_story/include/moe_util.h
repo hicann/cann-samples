@@ -15,6 +15,7 @@
 
 #include <iostream>
 #include <fstream>
+#include <initializer_list>
 #include <vector>
 #include <cstdint> 
 
@@ -25,6 +26,38 @@
         exit(1); \
     } \
 } while(0)
+
+inline bool CleanupMoeInitRoutingResources(
+    int32_t deviceId, aclrtStream stream, std::initializer_list<void *> deviceBuffers,
+    std::initializer_list<void *> hostBuffers)
+{
+    bool success = true;
+    for (void *buffer : deviceBuffers) {
+        if (buffer != nullptr && aclrtFree(buffer) != ACL_SUCCESS) {
+            std::cerr << "aclrtFree failed during cleanup" << std::endl;
+            success = false;
+        }
+    }
+    for (void *buffer : hostBuffers) {
+        if (buffer != nullptr && aclrtFreeHost(buffer) != ACL_SUCCESS) {
+            std::cerr << "aclrtFreeHost failed during cleanup" << std::endl;
+            success = false;
+        }
+    }
+    if (stream != nullptr && aclrtDestroyStream(stream) != ACL_SUCCESS) {
+        std::cerr << "aclrtDestroyStream failed during cleanup" << std::endl;
+        success = false;
+    }
+    if (aclrtResetDevice(deviceId) != ACL_SUCCESS) {
+        std::cerr << "aclrtResetDevice failed during cleanup" << std::endl;
+        success = false;
+    }
+    if (aclFinalize() != ACL_SUCCESS) {
+        std::cerr << "aclFinalize failed during cleanup" << std::endl;
+        success = false;
+    }
+    return success;
+}
 
 const static int64_t UB_BLOCK_SIZE = 32;
 const static int64_t MAX_BUFFER_NUM = 8;

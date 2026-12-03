@@ -284,7 +284,7 @@ for (int64_t indicesIndex = 0; indicesIndex < curLoopElements; indicesIndex++) {
     int64_t rowIdx = subRowIdxLocal.GetValue(indicesIndex);
     int64_t xSrcOffset = rowIdx / k_ * cols_;
     int64_t xDstOffset = (curExpertLoopOffset + indicesIndex) * cols_;
-    
+
     // 逐行搬运特征
     for (int64_t colsLoop = 0; colsLoop < colsLoops_; colsLoop++) {
         CopyX(xSrcOffset + colsLoopOffset, xDstOffset + colsLoopOffset, curLoopCols);
@@ -516,18 +516,18 @@ for (int64_t i = 0; i < totalLoops; i++) {
 ```cpp
 // src/3_bandwidth_utilization.asc
 // 计算 bufferNum=2 时每轮能处理的最大索引数
-int64_t perLoopMaxIndicesElements = 
+int64_t perLoopMaxIndicesElements =
     (tilingData->ubSize / DOUBLE_BUFFER - inputXSize - inputScaleSize) / sizeof(int32_t);
 
 // 动态调整：找到最大 bufferNum，同时保证每轮能处理完所有数据
 while (perLoopMaxIndicesElements > perCoreIndicesElements && bufferNum < MAX_BUFFER_NUM) {
     bufferNum++;
-    perLoopMaxIndicesElements = 
+    perLoopMaxIndicesElements =
         (tilingData->ubSize / bufferNum - inputXSize - inputScaleSize) / sizeof(int32_t);
 }
 
 // 根据最优 bufferNum 初始化队列
-pipe_->InitBuffer(expandedRowIdxCopyInQueue_, bufferNum, 
+pipe_->InitBuffer(expandedRowIdxCopyInQueue_, bufferNum,
                   AlignBytes(curCorePerLoopIndicesElements_, sizeof(int32_t)));
 pipe_->InitBuffer(xCopyInQueue_, bufferNum, AlignBytes(perLoopCols_, sizeof(float)));
 ```
@@ -689,11 +689,11 @@ __simt_vf__ LAUNCH_BOUND(SIMT_THREAD_NUM) inline void ComputeExpertFirstIndexSim
 {
     auto threadIdx = static_cast<int32_t>(Simt::GetThreadIdx());
     auto threadNum = static_cast<int32_t>(Simt::GetThreadNum());
-    
+
     for (auto i = threadIdx; i < elementNum; i += threadNum) {
         auto currExpertId = sortedExpertIdGmAddr[i];
         if (currExpertId >= expertEnd) break;
-        
+
         auto prevExpertId = (i == 0 ? -1 : sortedExpertIdGmAddr[i - 1]);
         if (currExpertId != prevExpertId) {
             expertFirstIndexLocalAddr[currExpertId - expertStart] = i;
@@ -714,11 +714,11 @@ __simt_vf__ LAUNCH_BOUND(SIMT_THREAD_NUM) inline void ComputeExpertCountOutSimt(
 {
     auto threadIdx = static_cast<int32_t>(Simt::GetThreadIdx());
     auto threadNum = static_cast<int32_t>(Simt::GetThreadNum());
-    
+
     for (auto i = threadIdx; i < elementNum; i += threadNum) {
         auto currExpertId = sortedExpertIdGmAddr[i];
         if (currExpertId >= expertEnd) break;
-        
+
         // 检测专家ID跳变点（最后一个元素或下一个元素是不同专家）
         if (i == elementNum - 1 || currExpertId != sortedExpertIdGmAddr[i + 1]) {
             expertCountOutLocalAddr[currExpertId - expertStart] =
@@ -732,11 +732,11 @@ __simt_vf__ LAUNCH_BOUND(SIMT_THREAD_NUM) inline void ComputeExpertCountOutSimt(
 
 ```cpp
 // src/5_simt.asc
-Simt::VF_CALL<ComputeExpertFirstIndexSimt>(Simt::Dim3{SIMT_THREAD_NUM, 1, 1}, 
-    curCoreElements_, expertStart_, expertEnd_, 
+Simt::VF_CALL<ComputeExpertFirstIndexSimt>(Simt::Dim3{SIMT_THREAD_NUM, 1, 1},
+    curCoreElements_, expertStart_, expertEnd_,
     sortedExpertIdxGmAddr, expertCountOutLocalAddr);
-Simt::VF_CALL<ComputeExpertCountOutSimt>(Simt::Dim3{SIMT_THREAD_NUM, 1, 1}, 
-    curCoreElements_, expertStart_, expertEnd_, 
+Simt::VF_CALL<ComputeExpertCountOutSimt>(Simt::Dim3{SIMT_THREAD_NUM, 1, 1},
+    curCoreElements_, expertStart_, expertEnd_,
     sortedExpertIdxGmAddr, expertCountOutLocalAddr, expertCountOutLocalAddr);
 ```
 
@@ -760,8 +760,8 @@ Simt::VF_CALL<ComputeExpertCountOutSimt>(Simt::Dim3{SIMT_THREAD_NUM, 1, 1},
 // src/5_simt.asc
 __simt_vf__ LAUNCH_BOUND(SIMT_THREAD_NUM) inline void GatherOutSimt(
     int32_t curLoopElements, int32_t cols, uint64_t magic, uint64_t shift,
-    __gm__ float *xGmAddr, 
-    __ubuf__ int32_t *expandedRowIdxLocalAddr, 
+    __gm__ float *xGmAddr,
+    __ubuf__ int32_t *expandedRowIdxLocalAddr,
     __ubuf__ float *xLocalAddr)
 {
     auto threadIdx0 = static_cast<int32_t>(Simt::GetThreadIdx<0>());
@@ -775,7 +775,7 @@ __simt_vf__ LAUNCH_BOUND(SIMT_THREAD_NUM) inline void GatherOutSimt(
         int64_t xSrcOffset = static_cast<int64_t>(Simt::UintDiv(
             static_cast<uint64_t>(rowIdx), magic, shift)) * cols;
         int64_t xLocalOffset = i * cols;
-        
+
         for (auto j = threadIdx1; j < cols; j += threadNum1) {
             xLocalAddr[xLocalOffset + j] = xGmAddr[xSrcOffset + j];
         }
@@ -785,8 +785,8 @@ __simt_vf__ LAUNCH_BOUND(SIMT_THREAD_NUM) inline void GatherOutSimt(
 // 主核调用 SIMT 函数 - 二维线程布局
 Simt::VF_CALL<GatherOutSimt>(
     Simt::Dim3{64, 32, 1},  // 第一维64线程离散访问，第二维32线程连续访问
-    static_cast<int32_t>(curLoopElements), 
-    static_cast<int32_t>(cols_), 
+    static_cast<int32_t>(curLoopElements),
+    static_cast<int32_t>(cols_),
     magic, shift,
     xGmAddr, expandedRowIdxLocalAddr, xLocalAddr);
 ```
@@ -856,7 +856,8 @@ moe_init_routing_story/
 │   └── moe_kernel_common.h      # 公共定义
 └── scripts/
     ├── gen_data.py              # 生成测试数据
-    └── verify_result.py         # 结果验证
+    ├── verify_result.py         # 结果验证
+    └── test_host_io.py          # Host I/O 和 ACL 清理回归
 ```
 
 ### C. 编译与运行
@@ -889,7 +890,7 @@ python3 ./Samples/2_Performance/moe_init_routing_story/scripts/verify_result.py
 
 校验按标杆文件检查全部元素：特征为 float32、行索引为 int32、专家计数为 int64，三个输出均要求长度与标杆一致、文件字节数按类型对齐且数值有限，并使用精确相等比较。
 专家计数的标杆和结果文件都必须包含 8 个 int64 元素，即使没有 token 路由到任何专家，8 个计数也必须保留。与标杆匹配的空特征和空行索引仍可通过校验。缺失元素、非有限值或不完整元素会返回非零退出码，不将有效前缀或整数差值溢出视为成功。
-Host 回归可执行 `python3 -m unittest discover -s Samples/2_Performance/moe_init_routing_story/scripts -p test_verify_result.py -v`，无需 CANN SDK 或 NPU；该测试验证 Python 校验器，不代表样例 kernel 的硬件验证。
+Host 回归可执行 `python3 -m unittest discover -s Samples/2_Performance/moe_init_routing_story/scripts -p test_verify_result.py -v` 和 `python3 Samples/2_Performance/moe_init_routing_story/scripts/test_host_io.py`。I/O 测试使用 CPU ACL 替身验证六个 Host 入口的输入长度检查、文件写入失败和资源清理，无需 CANN SDK 或 NPU；这些测试不覆盖样例 kernel 的硬件行为。
 
 执行结束后会在控制台输出精度比对结果，如：
 
