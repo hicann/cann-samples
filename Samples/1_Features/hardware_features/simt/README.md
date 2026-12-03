@@ -164,8 +164,8 @@ inline __simt_vf__ __aicore__ __launch_bounds__(MAX_THREADNUM) void gather_funct
     INDEX_SIZE_TYPE gatherDimSize, INDEX_SIZE_TYPE indicesDimSize, INDEX_SIZE_TYPE innerDimSize, INDEX_SIZE_TYPE outNum) {
     for (INDEX_SIZE_TYPE idx = threadIdx.x + blockIdx.x * blockDim.x; idx < outNum; 
         idx += block_num * blockDim.x) {
-        INDEX_SIZE_TYPE outerI = idx / (gatherDimSize * innerDimSize);
-        INDEX_SIZE_TYPE tmpI = idx - outerI * (gatherDimSize * innerDimSize);
+        INDEX_SIZE_TYPE outerI = idx / (indicesDimSize * innerDimSize);
+        INDEX_SIZE_TYPE tmpI = idx - outerI * (indicesDimSize * innerDimSize);
         INDEX_SIZE_TYPE gatherI = tmpI / innerDimSize;
         INDEX_SIZE_TYPE innerI = tmpI - gatherI * innerDimSize;
         INDICES_TYPE indicesValue = indices[gatherI];
@@ -185,9 +185,9 @@ __global__ __aicore__ __vector__ void gather(__gm__ DATA_TYPE *x, __gm__ INDICES
     size_t outerDimSize, size_t gatherDimSize, size_t innerDimSize, size_t indicesDimSize) {
     constexpr uint64_t INT32_MAX_SIZE = std::numeric_limits<int32_t>::max();
     if ((outerDimSize * gatherDimSize * innerDimSize < INT32_MAX_SIZE) && (outerDimSize * indicesDimSize * innerDimSize < INT32_MAX_SIZE)) {
-        asc_vf_call<gather_function<2048, DATA_TYPE, INDICES_TYPE, int32_t>>(dim3(2048), x, indices, y, gatherDimSize, indicesDimSize, innerDimSize, indicesDimSize * innerDimSize);
+        asc_vf_call<gather_function<2048, DATA_TYPE, INDICES_TYPE, int32_t>>(dim3(2048), x, indices, y, gatherDimSize, indicesDimSize, innerDimSize, outerDimSize * indicesDimSize * innerDimSize);
     } else {
-        asc_vf_call<gather_function<2048, DATA_TYPE, INDICES_TYPE, int64_t>>(dim3(2048), x, indices, y, gatherDimSize, indicesDimSize, innerDimSize, indicesDimSize * innerDimSize);
+        asc_vf_call<gather_function<2048, DATA_TYPE, INDICES_TYPE, int64_t>>(dim3(2048), x, indices, y, gatherDimSize, indicesDimSize, innerDimSize, outerDimSize * indicesDimSize * innerDimSize);
     }
 }
 ```
