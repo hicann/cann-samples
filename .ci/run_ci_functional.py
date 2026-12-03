@@ -205,6 +205,17 @@ def select_samples(
     manifest: dict[str, Any], sample_ids: set[str] | None
 ) -> list[dict[str, Any]]:
     samples = manifest.get("samples", [])
+    seen_ids: set[str] = set()
+    duplicate_ids: set[str] = set()
+    for sample in samples:
+        sample_id = sample["id"]
+        if sample_id in seen_ids:
+            duplicate_ids.add(sample_id)
+        seen_ids.add(sample_id)
+    if duplicate_ids:
+        duplicate_list = ", ".join(sorted(duplicate_ids))
+        raise ValueError(f"duplicate sample id(s): {duplicate_list}")
+
     if sample_ids:
         available_ids = {sample["id"] for sample in samples}
         unknown_ids = sorted(sample_ids - available_ids)
