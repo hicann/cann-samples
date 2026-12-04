@@ -53,6 +53,8 @@ NPU ARCH 3510
 
 golden输入数据由对应的数据生成脚本生成。编译安装后请在`build_out`下的本示例目录中执行该脚本。
 
+安装后的脚本与可执行文件位于同一目录；以下数据生成和手动校验命令均在该安装目录中执行。源码中的脚本仍位于`scripts/`子目录。
+
 ## 数据生成方式
 
 `scripts/gen_data_tt.py`（T-T[量化模式](../../../docs/量化介绍.md)）与`scripts/gen_data_tc.py`（T-C[量化模式](../../../docs/量化介绍.md)）支持以下两种调用方式：
@@ -60,16 +62,16 @@ golden输入数据由对应的数据生成脚本生成。编译安装后请在`b
 ### 方式一：显式指定`group_value_list`
 
 ```bash
-python3 scripts/<gen_script>.py group_list group_value_list m k n [transA transB]
+python3 <gen_script>.py group_list group_value_list m k n [transA transB]
 ```
 
 示例：
 
 ```bash
 # T-T量化模式
-python3 scripts/gen_data_tt.py group_list 64,80,96 256 128 256
+python3 gen_data_tt.py group_list 64,80,96 256 128 256
 # T-C量化模式
-python3 scripts/gen_data_tc.py group_list 64,80,96 256 128 256 false false
+python3 gen_data_tc.py group_list 64,80,96 256 128 256 false false
 ```
 
 含义如下：
@@ -83,16 +85,16 @@ python3 scripts/gen_data_tc.py group_list 64,80,96 256 128 256 false false
 ### 方式二：按专家数和期望平均值随机生成`group_value_list`
 
 ```bash
-python3 scripts/<gen_script>.py expect_m_per_group group_num expect_m_per_group m k n [transA transB]
+python3 <gen_script>.py expect_m_per_group group_num expect_m_per_group m k n [transA transB]
 ```
 
 示例：
 
 ```bash
 # T-T量化模式
-python3 scripts/gen_data_tt.py expect_m_per_group 3 80 256 128 256
+python3 gen_data_tt.py expect_m_per_group 3 80 256 128 256
 # T-C量化模式
-python3 scripts/gen_data_tc.py expect_m_per_group 3 80 256 128 256 false false
+python3 gen_data_tc.py expect_m_per_group 3 80 256 128 256 false false
 ```
 
 含义如下：
@@ -125,16 +127,16 @@ T-T[量化模式](../../../docs/量化介绍.md)：
 
 ```bash
 # 生成数据方式一：显式指定grouplist生成一组测试数据
-python3 scripts/gen_data_tt.py group_list 64,80,96 256 128 256
+python3 gen_data_tt.py group_list 64,80,96 256 128 256
 
 # 生成数据方式二：按专家数和平均M随机生成grouplist
-python3 scripts/gen_data_tt.py expect_m_per_group 3 80 256 128 256
+python3 gen_data_tt.py expect_m_per_group 3 80 256 128 256
 
 # 运行可执行文件并校验结果（默认transA=false,transB=true）
 ./quant_grouped_matmul_hif8_split_m_tt 3 256 128 256
 
 # 运行transA=false, transB=false场景（显式指定transA/transB）
-python3 scripts/gen_data_tt.py group_list 64,80,96 256 128 256 false false
+python3 gen_data_tt.py group_list 64,80,96 256 128 256 false false
 ./quant_grouped_matmul_hif8_split_m_tt 3 256 128 256 false false
 ```
 
@@ -142,20 +144,20 @@ T-C[量化模式](../../../docs/量化介绍.md)：
 
 ```bash
 # 生成数据方式一：显式指定grouplist生成一组测试数据
-python3 scripts/gen_data_tc.py group_list 64,80,96 256 128 256
+python3 gen_data_tc.py group_list 64,80,96 256 128 256
 
 # 生成数据方式二：按专家数和平均M随机生成grouplist
-python3 scripts/gen_data_tc.py expect_m_per_group 3 80 256 128 256
+python3 gen_data_tc.py expect_m_per_group 3 80 256 128 256
 
 # 运行可执行文件并校验结果（默认transA=false,transB=true）
 ./quant_grouped_matmul_hif8_split_m_tc 3 256 128 256
 
 # 运行transA=false, transB=false场景（显式指定transA/transB）
-python3 scripts/gen_data_tc.py group_list 64,80,96 256 128 256 false false
+python3 gen_data_tc.py group_list 64,80,96 256 128 256 false false
 ./quant_grouped_matmul_hif8_split_m_tc 3 256 128 256 false false
 ```
 
 ```bash
 # 可选：手动再次校验（用于调试/复核）
-python3 scripts/verify_result.py 3 256 128 256
+python3 verify_result.py 3 256 128 256
 ```
