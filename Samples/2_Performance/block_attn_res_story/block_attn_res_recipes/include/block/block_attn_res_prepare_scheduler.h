@@ -9,7 +9,7 @@
  */
 
 /*!
- * \file block_scheduler_block_attn_res_prepare.h
+ * \file block_attn_res_prepare_scheduler.h
  * \brief Block scheduler for the BlockAttnResPrepare Phase1 mixed kernel.
  */
 
@@ -47,8 +47,8 @@ public:
         uint32_t mm1NAlign{0U};
     };
 
-    __aicore__ inline BlockSchedulerBlockAttnResPrepare(
-        const ProblemShape& problemShape, const Params& params, uint32_t validN, uint32_t coreIndex)
+    __aicore__ inline BlockSchedulerBlockAttnResPrepare(const ProblemShape& problemShape, const Params& params,
+                                                        uint32_t validN, uint32_t coreIndex)
         : totalS_(static_cast<uint64_t>(asc::te::get<S_DIM_INDEX>(problemShape))),
           totalD_(static_cast<uint64_t>(asc::te::get<D_DIM_INDEX>(problemShape))),
           totalT_(static_cast<uint64_t>(asc::te::get<T_DIM_INDEX>(problemShape))),
