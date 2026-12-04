@@ -30,7 +30,8 @@ softmax_regbase_story/
 ├── include/
 │   └── sample_common.h     # Host 侧：ACL 初始化、调用 gen_data、golden 比对、RunSample 入口
 ├── scripts/
-│   └── gen_data.py         # 生成 input/input_x.bin 和 output/golden.bin
+│   ├── gen_data.py         # 生成 input/input_x.bin 和 output/golden.bin
+│   └── run_profiling.sh    # msprof 采集，默认 3 轮
 └── src/
     ├── 0_membase.asc       # Case 0：MemBase 基线
     ├── 1_vf_fused.asc      # Case 1：RegBase 三趟 VF
