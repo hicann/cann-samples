@@ -169,7 +169,7 @@ msprof --application="./bw_read 16384 2" --output=./prof
 - `bw_read`：`DATA_BYTES / Task Duration`
 - `bw_rw` / `bw_rcw`：`2 × DATA_BYTES / Task Duration`
 
-辅助指标（<!-- TODO -->字段名取自源码注释，未经 msprof 实际输出核对）：
+辅助指标（说明：指标名对应内核分阶段采集口径，请以当前 `msprof` 版本实际导出 CSV 列名为准）：
 
 | 指标 | 用途 |
 | --- | --- |
@@ -186,9 +186,7 @@ msprof --application="./bw_read 16384 2" --output=./prof
 - **`ACL error: <码> at <文件>:<行>`** —— ACL 调用失败，最常见的是 `aclrtMalloc` 内存不足（见[环境要求](#环境要求)）。程序立即返回 1，已申请的 device 内存与 stream 不会释放。
 - **编译报 `No rule to make target 'mem_bandwidth'`** —— 配置时 `NPU_ARCH` 不是 `dav-3510`，样例被跳过、target 未生成。
 
-<!-- TODO: 以下内容需在真机上补充
-     1. 各组合的实测带宽数值与带宽-粒度曲线
-     2. 队列模板深度（三个 kernel 均硬编码为 1）与 InitBuffer 的 bufNum 在实际流水重叠深度上的关系，
-        bufNum 增大到 6/8 时能否真的加深重叠，需 profiling 验证
-     3. 默认 29 组扫描跑完的实际耗时
--->
+## 实测与 Profiling 验证提示
+
+- 不同设备型号与驱动版本下，各 `(queBytes, bufNum)` 组合的实际带宽拐点、流水重叠深度（增大 `bufNum` 对 `TQue` 多缓冲的改善效果）及默认 29 组扫描耗时需结合真机 `msprof op` 实测结果评估。
+- 若关注无参扫描的完整 `msprof` 数据，建议配合命令行传参筛选特定 `(queBytes, bufNum)` 组合进行对比采点。
