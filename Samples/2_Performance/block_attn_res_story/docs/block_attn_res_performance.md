@@ -663,5 +663,5 @@ BlockAttnRes 的性能收益来自三个层级：两阶段拆分复用历史状�
 ## 参考资料
 
 - 算法与图示来源：[Kimi Team, Attention Residuals](https://github.com/MoonshotAI/Attention-Residuals/blob/master/Attention_Residuals.pdf)
-- 模型调用参考：[CANN Kimi K3 模型实现](https://gitcode.com/cann/cann-recipes-infer/blob/master/models/kimi_k3/models/modeling_kimi_k3.py)
+- 模型调用参考：[CANN Kimi K3.1 模型实现](https://gitcode.com/cann/cann-recipes-infer/blob/master/models/kimi_k3_1/models/modeling_kimi_k3.py)
 - 算子工程实现：CANN ops-transformer [`block_attn_res_prepare`](https://gitcode.com/cann/ops-transformer/tree/master/attention/block_attn_res_prepare)、[`block_attn_res_update`](https://gitcode.com/cann/ops-transformer/tree/master/attention/block_attn_res_update)
