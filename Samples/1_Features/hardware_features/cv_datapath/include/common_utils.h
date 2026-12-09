@@ -14,6 +14,7 @@
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include <cerrno>
 #include <cstdio>
 #include <fstream>
 #include <string>
@@ -72,12 +73,21 @@ inline bool WriteFile(const std::string& filePath, const void* buffer, size_t si
         return false;
     }
 
-    size_t writeSize = write(fd, buffer, size);
-    (void)close(fd);
-    if (writeSize != size) {
-        ERROR_LOG("Write file Failed.");
-        return false;
+    size_t totalWritten = 0;
+    const char* data = static_cast<const char*>(buffer);
+    while (totalWritten < size) {
+        ssize_t writeSize = write(fd, data + totalWritten, size - totalWritten);
+        if (writeSize < 0 && errno == EINTR) {
+            continue;
+        }
+        if (writeSize <= 0) {
+            (void)close(fd);
+            ERROR_LOG("Write file Failed.");
+            return false;
+        }
+        totalWritten += static_cast<size_t>(writeSize);
     }
+    (void)close(fd);
     return true;
 }
 
