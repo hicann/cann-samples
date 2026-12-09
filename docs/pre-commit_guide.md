@@ -64,7 +64,7 @@ pre-commit run clang-format           # 单个hook
 pre-commit run --files src/foo.py tests/bar.cpp
 
 # 检查指定目录（pre-commit 不支持目录参数，需用 find 展开成文件列表）
-find ops -type f | xargs pre-commit run --files
+find Samples -type f | xargs pre-commit run --files
 
 # 跳过（紧急情况）
 git commit --no-verify -m "msg"
@@ -113,7 +113,7 @@ git pc <commit>^     # 某一笔提交
 
 ```bash
 bash scripts/format_cpp.sh            # 整个仓库
-bash scripts/format_cpp.sh ops        # 指定目录
+bash scripts/format_cpp.sh Samples        # 指定目录
 ```
 
 自动排除 `build/`、`build_out/`、`third_party/`、`.git/`。
