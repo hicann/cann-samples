@@ -277,7 +277,7 @@ __simd_vf__ inline void Scene6Vf(__ubuf__ float* xAddr, __ubuf__ float* yAddr,
 
     maskAll = AscendC::Reg::UpdateMask<float>(cntAll);
     AscendC::Reg::StoreAlign<float, AscendC::Reg::DataCopyMode::DATA_BLOCK_COPY>(
-        yAddr, vreg, STRIDE, maskAll);                       // 8 块全写，块间跳 32 B
+        yAddr, vreg, 2, maskAll);                            // stride=2：8 块全写，块间跳 32 B
 
     maskPart = AscendC::Reg::UpdateMask<float>(cntPart);     // 20 lane = 2.5 块
     AscendC::Reg::StoreAlign<float, AscendC::Reg::DataCopyMode::DATA_BLOCK_COPY>(
