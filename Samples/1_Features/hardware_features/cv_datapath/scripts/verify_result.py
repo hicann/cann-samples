@@ -110,7 +110,7 @@ def verify_result(output_path, golden_path):
 
 
 def main():
-    if len(sys.argv) < 3:
+    if len(sys.argv) != 3:
         print("usage: verify_result.py <output.bin> <golden.bin>", file=sys.stderr)
         return 1
     if verify_result(sys.argv[1], sys.argv[2]):
