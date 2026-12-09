@@ -604,7 +604,7 @@ at_npu::native::OpCommand::RunOpApiV2("aclnnMatmul", acl_call);
 
 aclnn算子接口，是为了方便用户在Host侧调用算子，CANN算子库提供的C语言单算子接口。
 
-nnopbase是CANN算子库依赖的基础框架库，上对接pytorh、mindspore等AI框架，提供aclnn算子相关数据结构的创建、销毁、属性设置与获取能力，为ops-math、ops-nn、ops-cv、ops-transformer 等算子库，提供了一套统一的单算子执行调度框架，下对接CANN runtime模块，控制算子提交到NPU执行，起到了承上启下的作用。
+nnopbase是CANN算子库依赖的基础框架库，上对接PyTorch、MindSpore等AI框架，提供aclnn算子相关数据结构的创建、销毁、属性设置与获取能力，为ops-math、ops-nn、ops-cv、ops-transformer 等算子库，提供了一套统一的单算子执行调度框架，下对接CANN runtime模块，控制算子提交到NPU执行，起到了承上启下的作用。
 
 ![单算子调用架构图_nnopbase](picture/单算子调用架构图_nnopbase.png)
 
