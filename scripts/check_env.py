@@ -133,6 +133,9 @@ def check_cann_env():
             "     -> Please run: source <install_path>/ascend-toolkit/set_env.sh"
         )
         return False
+    if not os.path.isdir(ascend_home):
+        _logger.info(f"  {FAIL} ASCEND_HOME_PATH is not a directory: {ascend_home}")
+        return False
     _logger.info(f"  {PASS} ASCEND_HOME_PATH = {ascend_home}")
     set_env_sh = os.path.join(ascend_home, "set_env.sh")
     if not os.path.isfile(set_env_sh):
