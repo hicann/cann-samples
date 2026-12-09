@@ -208,4 +208,4 @@ python3 profile_matmul.py 1024 2048 1024
 
 ## 6. 支持架构
 
-NPU ARCH 3510
+NPU ARCH dav-3510
