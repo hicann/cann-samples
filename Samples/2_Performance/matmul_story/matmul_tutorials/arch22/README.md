@@ -111,7 +111,10 @@ bash Samples/2_Performance/matmul_story/matmul_tutorials/arch22/scripts/run.sh
 ### 方式二：bisheng 单文件直编（不依赖仓内构建）
 
 ```bash
-source <CANN_PATH>/set_env.sh
+# 从 cann-samples 仓库根目录执行。
+cd Samples/2_Performance/matmul_story/matmul_tutorials/arch22
+# 按本机 Toolkit 安装位置修改 set_env.sh 的路径。
+source /usr/local/Ascend/ascend-toolkit/set_env.sh
 
 # step1（单核向量版，不需要 -lregister）
 bisheng -std=c++17 -fPIC --npu-arch=dav-2201 --asc-aicore-lang -c 1_single_core_vector/step1_matmul_single_core_vector.asc -o step1.o
