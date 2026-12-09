@@ -100,6 +100,9 @@ if __name__ == "__main__":
     m = int(sys.argv[1])
     k = int(sys.argv[2])
     n = int(sys.argv[3])
+    if m <= 0 or k <= 0 or n <= 0:
+        print("m, k, and n must be positive")
+        sys.exit(1)
     # The only remaining layout constraint is fp4 packing granularity: two B4
     # values are packed into one B8 value, so k must be even.
     if k % 2 != 0:
