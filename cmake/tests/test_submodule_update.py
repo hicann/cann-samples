@@ -92,7 +92,8 @@ class SubmoduleUpdateTest(unittest.TestCase):
 
     def init_repo(self, path):
         path.mkdir()
-        self.run_command([self.git, "init", "-q", "-b", "master"], path)
+        self.run_command([self.git, "init", "-q"], path)
+        self.run_command([self.git, "symbolic-ref", "HEAD", "refs/heads/master"], path)
         self.run_command([self.git, "config", "user.name", "Host Test"], path)
         self.run_command([self.git, "config", "user.email", "host-test@example.invalid"], path)
 
