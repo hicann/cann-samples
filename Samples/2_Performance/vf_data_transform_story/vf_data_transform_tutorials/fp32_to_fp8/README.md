@@ -148,7 +148,7 @@ bash Samples/2_Performance/vf_data_transform_story/vf_data_transform_tutorials/s
 | `0_dintlv_b32_load` | 1250 | 基线 | 65.54 | 16.38 | 640 Pack + 160 Interleave |
 | `1_complementary_cast` | 379 | 3.30x | 216.15 | 54.04 | 160 个显式 Pack |
 | `2_pack_b16_store` | 379 | 1.00x | 216.15 | 54.04 | mask 在循环内分别创建 |
-| `3_shared_b8_mask` | 379 | 1.00x | 216.15 | 目标数据通路 |
+| `3_shared_b8_mask` | 379 | 1.00x | 216.15 | 54.04 | 目标数据通路 |
 
 从 DINTLV 基线到最终版本，VF cycles 从 1250 降到 379，减少 69.7%，等效提速 3.30 倍。阶段二和阶段三的代码变化没有在当前 CAMODEL 上转化为额外 cycle 收益，但分别消除了显式 Pack，并明确了 pack Store 的 predicate 视图。最终阶段达到本教程的主指令规模目标。当前没有可直接对照且转换语义完全相同的加速库接口，因此不列不等价的库性能数据。
 
