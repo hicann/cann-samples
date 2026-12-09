@@ -66,7 +66,7 @@ for each val in x:
 - MTE (`DataCopyPad`) 将输入分 tile 搬运到 UB（双缓冲流水）
 - Scalar 逐元素计算 bin 索引，`GetValue/SetValue` 更新 UB 上的直方图
 - 多核通过 `SetAtomicAdd + DataCopyPad` 归约到 GM
-- `SetFlag/WaitFlag` 硬件事件同步
+- 使用 `Mutex::Lock` 和 `Mutex::Unlock` 将 MTE2 搬运、Vector 清零分别与后续 Scalar 操作同步
 
 **关键代码**：
 
@@ -153,7 +153,7 @@ Case 0 和 Case 1 的差异本质是两种编程模型——SIMD 与 SIMT——�
 - **UB 内存管理**：Case 0 使用 `TPipe/TQue/AllocTensor` 动态管理 UB buffer，buffer 的分配、入队、出队和释放均由程序员显式控制以匹配 MTE 流水线。Case 1 使用 `__ubuf__[]` 静态数组，编译期确定大小，无需运行时 buffer 管理。
 - **数据获取路径**：Case 0 的数据经 GM→UB→寄存器三级流转——MTE 通过 `DataCopyPad` 将数据从 GM DMA 搬运至 UB，Scalar 引擎再通过 `GetValue` 从 UB 读取。Case 1 直接从 GM 加载至寄存器（`float val = x[i]`），省去了 UB 中转环节，代价是丧失 MTE 的批量 DMA 效率。
 - **冲突处理**：Case 0 单核内串行执行，不存在对同一地址的并发写。Case 1 多个 SIMT 线程并发更新直方图，同一 bin 可能被多个线程同时写入，必须通过 `asc_atomic_add` 在 UB 上完成原子累加以保证结果正确。
-- **同步机制**：Case 0 通过 `SetFlag/WaitFlag` 实现 MTE 与 Scalar 之间的流水线事件同步，确保 DMA 完成后再开始计算。Case 1 通过 `asc_syncthreads()` 实现线程栅栏——阻塞当前线程直至 Block 内所有线程到达同一点。
+- **同步机制**：Case 0 在搬运 `min` 和 `max` 后调用 `Mutex::Unlock<PIPE_MTE2>(mte2SMutex)`，Scalar 通过 `Mutex::Lock<PIPE_S>(mte2SMutex)` 等待搬运完成，再读取这两个值。Case 1 通过 `asc_syncthreads()` 实现线程栅栏——阻塞当前线程直至 Block 内所有线程到达同一点。
 
 | 维度 | Case 0 | Case 1 |
 |:---|:---|:---|
@@ -163,7 +163,7 @@ Case 0 和 Case 1 的差异本质是两种编程模型——SIMD 与 SIMT——�
 | UB 内存 | `TPipe/TQue/AllocTensor`（动态管理） | `__ubuf__[]` 静态数组 |
 | 数据搬运 | MTE `DataCopyPad`（双缓冲 DMA） | `x[i]` 直接读 GM |
 | 冲突处理 | 无需（单核串行） | `asc_atomic_add` 在 UB 处理 |
-| 同步 | `SetFlag/WaitFlag`（流水线事件） | `asc_syncthreads()`（线程栅栏） |
+| 同步 | `Mutex::Lock` / `Mutex::Unlock`（流水线间同步） | `asc_syncthreads()`（线程栅栏） |
 
 **关键代码**：
 
