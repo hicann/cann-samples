@@ -77,7 +77,9 @@ int TestSigned() {
 }
 
 int main() {
-    return TestUnsigned() == 0 && TestSigned() == 0 ? 0 : 1;
+    int unsignedResult = TestUnsigned();
+    int signedResult = TestSigned();
+    return unsignedResult == 0 && signedResult == 0 ? 0 : 1;
 }
 """
 
