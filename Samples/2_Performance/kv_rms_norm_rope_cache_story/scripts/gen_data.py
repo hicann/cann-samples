@@ -69,6 +69,10 @@ def build_golden(kv_bf16, gamma_bf16, cos_bf16, sin_bf16, index, batch, seq, dv,
 
 
 def generate(args):
+    if min(args.batch, args.seq, args.dv, args.dk) <= 0:
+        raise ValueError("batch, seq, dv and dk must be positive.")
+    if not np.isfinite(args.epsilon) or args.epsilon <= 0:
+        raise ValueError("epsilon must be finite and positive.")
     if args.dk % 2 != 0:
         raise ValueError("dk must be even.")
 
