@@ -154,7 +154,7 @@ GeLU(x) ≈ x * σ(1.702x)
 
 ### 传统实现分析
 ```cpp
-// gelu_without_vf.cpp 关键代码
+// gelu_without_vf.asc 关键代码
 __aicore__ void gelu_compute(...) {
     AscendC::PipeBarrier<PIPE_V>();          // 同步流水线
     AscendC::Mul(xCube, xLocal, xLocal, n);  // x²，结果写回UB
@@ -173,7 +173,7 @@ __aicore__ void gelu_compute(...) {
 
 ### VF优化实现
 ```cpp
-// gelu_with_vf.cpp 关键代码
+// gelu_with_vf.asc 关键代码
 __simd_vf__ inline void gelu_vf(__ubuf__ float *xAddr, __ubuf__ float *yAddr, uint32_t n, uint32_t loopNum)
 {
     const float NEG_SQRT_EIGHT_OVER_PI = -1.595769121 * 0.044715;
