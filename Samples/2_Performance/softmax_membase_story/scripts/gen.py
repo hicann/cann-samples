@@ -24,7 +24,7 @@ def _positive_dim(raw_val: str, field_name: str) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    cli_args = sys.argv[1:] if argv is None else argv[1:]
+    cli_args = sys.argv[1:] if argv is None else argv
     if len(cli_args) != 3:
         logging.error("expected 3 arguments: <directory> <rows> <cols>")
         return 1
