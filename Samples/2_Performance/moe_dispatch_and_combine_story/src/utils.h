@@ -101,8 +101,14 @@ inline bool ReadFile(const std::string &filePath, void *buffer, size_t bufferSiz
         return false;
     }
     buf->pubseekpos(0, std::ios::in);
-    buf->sgetn(static_cast<char *>(buffer), size);
+    // 校验实际读取字节数与期望文件大小一致，拦截短读风险
+    auto readSize = buf->sgetn(static_cast<char *>(buffer), size);
     file.close();
+    if (readSize < 0 || static_cast<size_t>(readSize) != size) {
+        ERROR_LOG("Read file incomplete. expected = %zu, actual = %lld",
+                  size, static_cast<long long>(readSize));
+        return false;
+    }
     return true;
 }
 
@@ -175,27 +181,36 @@ inline int32_t test_set_attr(int32_t my_pe, int32_t n_pes, uint64_t local_mem_si
 // Demo host-side common helpers
 // -----------------------------
 
-inline void InitData(uint8_t **hostPtr, uint8_t **devicePtr, size_t aSize, const std::string &path = "")
+inline bool InitData(uint8_t **hostPtr, uint8_t **devicePtr, size_t aSize, const std::string &path = "")
 {
     std::cout << path << std::endl;
     ACL_CHECK(aclrtMalloc(reinterpret_cast<void **>(devicePtr), aSize, ACL_MEM_MALLOC_HUGE_FIRST));
     ACL_CHECK(aclrtMallocHost(reinterpret_cast<void **>(hostPtr), aSize));
     if (path.empty()) {
-        return;
+        return true;
     }
-    ReadFile(path, *hostPtr, aSize);
+    if (!ReadFile(path, *hostPtr, aSize)) {
+        ERROR_LOG("InitData failed to read input file: %s", path.c_str());
+        return false;
+    }
     ACL_CHECK(aclrtMemcpy(*devicePtr, aSize, *hostPtr, aSize, ACL_MEMCPY_HOST_TO_DEVICE));
+    return true;
 }
 
-inline void FinalizeData(uint8_t *hostPtr, uint8_t *devicePtr, size_t aSize = 0, const std::string &path = "")
+inline bool FinalizeData(uint8_t *hostPtr, uint8_t *devicePtr, size_t aSize = 0, const std::string &path = "")
 {
+    bool ok = true;
     std::cout << path << std::endl;
     if (!path.empty() && aSize > 0) {
         ACL_CHECK(aclrtMemcpy(hostPtr, aSize, devicePtr, aSize, ACL_MEMCPY_DEVICE_TO_HOST));
-        WriteFile(path, hostPtr, aSize);
+        if (!WriteFile(path, hostPtr, aSize)) {
+            ERROR_LOG("FinalizeData failed to write output file: %s", path.c_str());
+            ok = false;
+        }
     }
     ACL_CHECK(aclrtFreeHost(reinterpret_cast<void *>(hostPtr)));
     ACL_CHECK(aclrtFree(reinterpret_cast<void *>(devicePtr)));
+    return ok;
 }
 
 inline std::string GetInputFilePath(const std::string &tensorName, int rankId)
