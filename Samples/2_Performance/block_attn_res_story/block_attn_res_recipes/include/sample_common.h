@@ -97,7 +97,12 @@ inline void ReadExactFile(const std::string& path, void* data, size_t bytes)
 inline void WriteFile(const std::string& path, const void* data, size_t bytes)
 {
     std::ofstream file(path, std::ios::binary | std::ios::trunc);
-    if (!file.is_open() || !file.write(reinterpret_cast<const char*>(data), bytes))
+    if (!file.is_open())
+        throw std::runtime_error("cannot write " + path);
+    if (!file.write(reinterpret_cast<const char*>(data), bytes))
+        throw std::runtime_error("cannot write " + path);
+    file.close();
+    if (!file)
         throw std::runtime_error("cannot write " + path);
 }
 
