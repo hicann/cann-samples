@@ -9,7 +9,7 @@
  */
 
 /*!
- * \file dispatch_policy.h
+ * \file block_attn_res_prepare_policy.h
  * \brief
  */
 #pragma once
