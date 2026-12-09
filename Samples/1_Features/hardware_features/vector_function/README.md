@@ -30,7 +30,7 @@ cmake --build build --parallel
 # 3. 安装到build_out目录
 cmake --install build --prefix ./build_out
 
-# 6. 运行示例
+# 4. 运行示例
 ./build_out/1_Features/hardware_features/vector_function/gelu_without_vf
 ./build_out/1_Features/hardware_features/vector_function/gelu_with_vf
 ```
