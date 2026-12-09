@@ -15,8 +15,13 @@
 
 #pragma once
 
+#include <cerrno>
+#include <cstddef>
 #include <fcntl.h>
+#include <fstream>
 #include <limits.h>
+#include <limits>
+#include <string>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -63,7 +68,19 @@ inline bool ReadFile(const std::string& filePath, size_t& fileSize, void* buffer
     }
 
     std::filebuf* buf = file.rdbuf();
-    size_t size = buf->pubseekoff(0, std::ios::end, std::ios::in);
+    std::streampos fileEnd = buf->pubseekoff(0, std::ios::end, std::ios::in);
+    if (fileEnd == std::streampos(-1)) {
+        ERROR_LOG("Failed to query file size. path = %s", filePath.c_str());
+        file.close();
+        return false;
+    }
+    std::streamoff sizeOffset = fileEnd - std::streampos(0);
+    if (sizeOffset < 0) {
+        ERROR_LOG("File size is invalid. path = %s", filePath.c_str());
+        file.close();
+        return false;
+    }
+    size_t size = static_cast<size_t>(sizeOffset);
     if (size == 0) {
         ERROR_LOG("file size is 0");
         file.close();
@@ -74,8 +91,22 @@ inline bool ReadFile(const std::string& filePath, size_t& fileSize, void* buffer
         file.close();
         return false;
     }
-    buf->pubseekpos(0, std::ios::in);
-    buf->sgetn(static_cast<char*>(buffer), size);
+    if (size > static_cast<size_t>(std::numeric_limits<std::streamsize>::max())) {
+        ERROR_LOG("file size exceeds supported stream size");
+        file.close();
+        return false;
+    }
+    if (buf->pubseekpos(0, std::ios::in) == std::streampos(-1)) {
+        ERROR_LOG("Failed to reset file position. path = %s", filePath.c_str());
+        file.close();
+        return false;
+    }
+    std::streamsize readSize = buf->sgetn(static_cast<char*>(buffer), static_cast<std::streamsize>(size));
+    if (readSize != static_cast<std::streamsize>(size)) {
+        ERROR_LOG("Read file failed.");
+        file.close();
+        return false;
+    }
     fileSize = size;
     file.close();
     return true;
@@ -101,13 +132,24 @@ inline bool WriteFile(const std::string& filePath, const void* buffer, size_t si
         return false;
     }
 
-    size_t writeSize = write(fd, buffer, size);
-    (void)close(fd);
-    if (writeSize != size) {
-        ERROR_LOG("Write file Failed.");
+    const char* data = static_cast<const char*>(buffer);
+    size_t writeSize = 0;
+    while (writeSize < size) {
+        ssize_t currentWrite = write(fd, data + writeSize, size - writeSize);
+        if (currentWrite < 0 && errno == EINTR) {
+            continue;
+        }
+        if (currentWrite <= 0) {
+            (void)close(fd);
+            ERROR_LOG("Write file failed. path = %s", filePath.c_str());
+            return false;
+        }
+        writeSize += static_cast<size_t>(currentWrite);
+    }
+    if (close(fd) != 0) {
+        ERROR_LOG("Close file failed. path = %s", filePath.c_str());
         return false;
     }
 
     return true;
 }
-
