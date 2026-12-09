@@ -19,6 +19,7 @@ import argparse
 import json
 import subprocess
 import sys
+from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -54,7 +55,7 @@ def ensure_path_exists(path: Path, description: str) -> None:
 
 
 def run_command(
-    entry: dict[str, Any], phase: str, artifact_dir: Path | None
+    entry: dict[str, Any], phase: str, artifact_dir: Path | None, *, sequence: int | None = None
 ) -> CommandResult:
     name = entry["name"]
     cmd = entry["cmd"]
@@ -86,7 +87,8 @@ def run_command(
 
     if artifact_dir is not None:
         artifact_dir.mkdir(parents=True, exist_ok=True)
-        stem = f"{phase}__{name}"
+        artifact_phase = phase if sequence is None else f"{phase}-{sequence}"
+        stem = f"{artifact_phase}__{name}"
         (artifact_dir / f"{stem}.stdout.log").write_text(
             result.stdout, encoding="utf-8"
         )
@@ -259,15 +261,16 @@ def run_sample(sample: dict[str, Any], artifact_root: Path | None) -> dict[str, 
 
     results: list[CommandResult] = []
     try:
-        for entry in sample.get("setup", []):
-            result = run_command(entry, "setup", sample_artifact_dir)
-            results.append(result)
-            if result.exit_code != 0:
-                raise RuntimeError(
-                    f"setup:{result.name} failed with exit code {result.exit_code}"
-                )
-        for entry in sample.get("steps", []):
-            results.append(run_command(entry, "step", sample_artifact_dir))
+        for phase, entries in (("setup", sample.get("setup", [])), ("step", steps)):
+            names = Counter(entry["name"] for entry in entries)
+            for index, entry in enumerate(entries, start=1):
+                sequence = index if names[entry["name"]] > 1 else None
+                result = run_command(entry, phase, sample_artifact_dir, sequence=sequence)
+                results.append(result)
+                if phase == "setup" and result.exit_code != 0:
+                    raise RuntimeError(
+                        f"setup:{result.name} failed with exit code {result.exit_code}"
+                    )
     except Exception as exc:
         return {
             "id": sample_id,

@@ -65,3 +65,4 @@ python3 .ci/run_ci_functional.py --manifest tests/ci_functional_test.yaml
 
 - 默认目录：`test_artifacts/ci_functional/`
 - 输出内容：`summary.json`、每一步 `stdout`、每一步 `stderr`、每一步退出码
+- 同一阶段有重名步骤时，产物文件名会附带该步骤在阶段内的位置，例如 `step-2__verify.stdout.log`。
