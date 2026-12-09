@@ -137,7 +137,7 @@ inline int CompareBf16(
             maxDiff = diff;
             maxDiffIndex = i;
         }
-        if (diff > tol) {
+        if (!std::isfinite(diff) || diff > tol) {
             if (errorCount < MAX_ERROR_ELEM_NUM) {
                 std::cout << name << " mismatch index " << i << ", expected " << goldenValue << ", actual "
                           << actualValue << ", diff " << diff << std::endl;
