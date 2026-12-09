@@ -91,6 +91,19 @@ class TestProfileDurationValidation(unittest.TestCase):
                     f"stage\truns_us\tmedian_us\n0_baseline\t{runs}\t{median}\n",
                 )
 
+    def test_incomplete_run_fails_even_when_other_runs_have_reports(self):
+        result = self.run_summary(
+            {
+                "0_baseline/run1": "Task Duration(us)\n10\n",
+                "0_baseline/run3": "Task Duration(us)\n30\n",
+            },
+            extra_profiles={"0_baseline/run2/profile.log": "incomplete"},
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("missing OpBasicInfo.csv", result.stderr)
+        self.assertIn("run2", result.stderr)
+        self.assertNotIn("0_baseline\t", result.stdout)
+
     def test_duplicate_reports_in_one_run_fail(self):
         result = self.run_summary(
             {"0_baseline/run1": "Task Duration(us)\n100\n"},

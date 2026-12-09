@@ -63,6 +63,8 @@ def verify(data_dir):
     dtype = np.dtype(metadata["output_dtype"])
     expected_count = int(metadata["output_count"])
     storage_count = int(metadata["output_storage_count"])
+    if expected_count <= 0 or storage_count <= 0:
+        raise ValueError("output_count and output_storage_count must be positive")
     expected_bytes = compare_binary(golden_path, actual_path, dtype, expected_count, "payload")
     storage_bytes = compare_binary(
         golden_storage_path, actual_storage_path, dtype, storage_count, "storage"

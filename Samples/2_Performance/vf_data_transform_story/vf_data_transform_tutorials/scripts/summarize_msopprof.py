@@ -36,15 +36,16 @@ def main() -> int:
     print("stage\truns_us\tmedian_us")
     for stage_dir in sorted(path for path in args.profile_dir.iterdir() if path.is_dir()):
         durations = []
-        for run_dir in sorted(stage_dir.glob("run*")):
+        for run_dir in sorted(path for path in stage_dir.glob("run*") if path.is_dir()):
             reports = list(run_dir.glob("OPPROF_*/OpBasicInfo.csv"))
             if len(reports) > 1:
                 raise ValueError(
                     f"multiple OpBasicInfo.csv reports in {run_dir}; "
                     "collect profiles in a fresh output directory"
                 )
-            if reports:
-                durations.append(parse_duration(reports[0]))
+            if not reports:
+                raise FileNotFoundError(f"missing OpBasicInfo.csv in {run_dir}")
+            durations.append(parse_duration(reports[0]))
         if not durations:
             continue
         found = True
