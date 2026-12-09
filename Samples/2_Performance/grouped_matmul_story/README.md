@@ -41,3 +41,20 @@ grouped_matmul_story/
 ## grouped_matmul_recipes
 
 样例列表、目录树与使用方式见 [grouped_matmul_recipes/README.md](./grouped_matmul_recipes/README.md)。
+
+## 暂存安装与 Host 回归
+
+使用 `DESTDIR` 打包时，安装产物和旧 `grouped_matmul_recipes/examples/` 布局的清理均位于
+`$DESTDIR$CMAKE_INSTALL_PREFIX` 下。省略 `DESTDIR` 时，仍清理所选安装前缀中的旧布局；
+`cmake --install build --prefix <prefix>` 可在安装阶段覆盖前缀。
+
+从仓库根目录执行安装规则的 Host 回归：
+
+```bash
+python3 tests/host/test_gmm_staged_install.py
+```
+
+该测试需要 Linux、CMake >= 3.16 和 g++，所有安装与删除均限于测试的临时目录。
+它原样加载本样例的 CMake 安装规则，以编译后的 Host 程序提供十个目标的安装载荷，
+核对可执行文件及脚本内容、真实前缀保护、暂存旧布局清理、含空格路径和普通安装。
+此回归不编译 ASC 源码、不调用 CANN，也不验证 NPU 精度或性能；样例仍仅支持 `dav-3510`。

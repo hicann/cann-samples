@@ -1,9 +1,11 @@
 ## ----------------------------------------------------------------------------
-## This program is free software, you can redistribute it and/or modify it.
 ## Copyright (c) 2026 Huawei Technologies Co., Ltd.
-## This file is a part of the CANN Open Software.
-## Licensed under CANN Open Software License Agreement Version 2.0 (the "License").
+## This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+## CANN Open Software License Agreement Version 2.0 (the "License").
 ## Please refer to the License for details. You may not use this file except in compliance with the License.
+## THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+## INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+## See LICENSE in the root of the software repository for the full text of the License.
 ## You may obtain a copy of the License at
 ## https://www.hiascend.com/document/detail/zh/CANNCommunityEdition/850
 ## ----------------------------------------------------------------------------
@@ -90,8 +92,9 @@ add_grouped_matmul_recipe(
 )
 
 # Remove legacy install layout from old versions.
+# Resolve both the staging root and prefix at install time.
 install(CODE
-    "file(REMOVE_RECURSE \"\${CMAKE_INSTALL_PREFIX}/${GROUPED_MATMUL_INSTALL_PREFIX}/grouped_matmul_recipes/examples\")"
+    "file(REMOVE_RECURSE \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/${GROUPED_MATMUL_INSTALL_PREFIX}/grouped_matmul_recipes/examples\")"
 )
 
 # Install helper scripts into the same directory as the executables. Host code
