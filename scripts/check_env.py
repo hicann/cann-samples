@@ -195,7 +195,11 @@ def _unmet_requirements(req_file):
             requirement = Requirement(line)
             if requirement.marker and not requirement.marker.evaluate():
                 continue
-            importlib.import_module(requirement.name.replace("-", "_"))
+            try:
+                importlib.import_module(requirement.name.replace("-", "_"))
+            except (ImportError, OSError) as error:
+                unmet.append(f"{line} (import failed: {error})")
+                continue
             installed = importlib.metadata.version(requirement.name)
             if requirement.specifier and installed not in requirement.specifier:
                 unmet.append(f"{line} (installed {installed})")
