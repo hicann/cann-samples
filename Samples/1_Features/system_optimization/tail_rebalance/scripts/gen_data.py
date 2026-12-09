@@ -58,12 +58,9 @@ def gen_golden_data_simple(m, k, n):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 4 and len(sys.argv) != 6:
+    if len(sys.argv) != 4:
         print("Usage: python3 gen_data.py m k n")
-        print("Or")
-        print("Usage: python3 gen_data.py m k n transA transB")
-        print("Example1: python3 gen_data.py 100 50 200")
-        print("Example2: python3 gen_data.py 100 50 200 false true")
+        print("Example: python3 gen_data.py 100 50 200")
         sys.exit(1)
 
     m = int(sys.argv[1])
