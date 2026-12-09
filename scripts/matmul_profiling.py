@@ -351,7 +351,13 @@ def result_from_profile(
     except Exception as error:
         kernel_time_us = None
         profile_metrics = None
-        output = str(error)
+        if isinstance(error, FileNotFoundError) and error.filename == "msprof":
+            output = (
+                "msprof startup: msprof was not found; check that the CANN Toolkit "
+                "environment is initialized and msprof is on PATH."
+            )
+        else:
+            output = str(error)
         return_code = 1
     return result_type(
         **fields,
@@ -413,6 +419,27 @@ def print_profile_table(
         write_cli_line(line)
 
 
+def format_candidate_failure(result: Any) -> str:
+    output = result.output.strip()
+    if output.startswith("msprof startup:"):
+        return output
+    if not output:
+        return f"candidate execution: no diagnostic output (exit code {result.return_code})"
+
+    if "[msprof parse error]" in output:
+        stage = "profile output parsing"
+    elif output.startswith("[msprof]"):
+        stage = "msprof execution"
+    else:
+        stage = "candidate execution"
+
+    details = [line.strip() for line in output.splitlines() if line.strip()]
+    reason = details[-1]
+    if len(reason) > 240:
+        reason = f"{reason[:237]}..."
+    return f"{stage}: {reason}"
+
+
 def print_ranking(
     caller: ModuleType,
     results: List[Any],
@@ -423,7 +450,13 @@ def print_ranking(
     ranked = rank_results(results) if rank_results else get_ranked_results(results)
     write_cli_line("\n[Recommended Algorithm Ranking]")
     if not ranked:
-        write_cli_line("  No compatible algorithm found for the current shape.")
+        write_cli_line("  No candidate completed profiling for the current shape.")
+        if results:
+            write_cli_line("  Candidate failures:")
+            for result in results:
+                write_cli_line(
+                    f"  - {result.label}: {format_candidate_failure(result)}"
+                )
         return
     for index, result in enumerate(ranked, start=1):
         write_cli_line(f"  {index}. {result.label}")

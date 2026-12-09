@@ -12,6 +12,7 @@ import importlib.util
 import math
 import sys
 from pathlib import Path
+from types import ModuleType
 
 import pytest
 
@@ -102,3 +103,72 @@ def test_existing_invalid_text_still_fails(profiler, tmp_path, value):
     path = write_csv(tmp_path, {"Task Duration(us)": value})
     with pytest.raises(ValueError):
         profiler.parse_profile_metrics_from_csv(path)
+
+
+@pytest.mark.parametrize("kind", ["basic", "float", "quant"])
+def test_main_reports_missing_msprof_and_cleans_profiler_outputs(
+    profiler, tmp_path, monkeypatch, capsys, kind
+):
+    from matmul_profiling import bind_entrypoint
+
+    entry = ModuleType(f"profile_{kind}")
+    entry.__file__ = str(tmp_path / "profile_matmul.py")
+    bind_entrypoint(entry, kind)
+    monkeypatch.setattr(entry, "generate_input", lambda *args: None)
+    monkeypatch.setenv("PATH", "")
+    (tmp_path / "matmul.exe").touch()
+
+    exit_code = entry.main(["profile_matmul.py", "16", "16", "16"])
+
+    output = capsys.readouterr().out
+    assert exit_code == 1
+    assert "No candidate completed profiling" in output
+    assert "matmul: msprof startup" in output
+    assert "CANN Toolkit" in output
+    assert "PATH" in output
+    assert "No compatible algorithm found" not in output
+    assert not (tmp_path / entry.MSPROF_OUTPUT_DIR_NAME).exists()
+
+
+@pytest.mark.parametrize(
+    ("diagnostic", "expected"),
+    [
+        ("[msprof]\nexit 7", "msprof execution: exit 7"),
+        (
+            "[msprof]\n[msprof parse error]\nmissing CSV",
+            "profile output parsing: missing CSV",
+        ),
+        ("Permission denied", "candidate execution: Permission denied"),
+        ("", "candidate execution: no diagnostic output (exit code 1)"),
+    ],
+)
+def test_failed_ranking_includes_candidate_and_failure_stage(
+    profiler, capsys, diagnostic, expected
+):
+    result = profiler.CandidateResult(
+        "matmul", Path("matmul"), None, None, 1, diagnostic
+    )
+
+    profiler.print_ranking([result])
+
+    output = capsys.readouterr().out
+    assert f"matmul: {expected}" in output
+    assert "No candidate completed profiling" in output
+
+
+def test_successful_candidates_keep_timing_order(profiler, capsys):
+    failed = profiler.CandidateResult("failed", Path("failed"), None, None, 1, "exit 7")
+    fast = profiler.CandidateResult(
+        "fast", Path("fast"), 1.0, profiler.ProfileMetrics(*([1.0] * 7)), 0, ""
+    )
+    slow = profiler.CandidateResult(
+        "slow", Path("slow"), 2.0, profiler.ProfileMetrics(*([2.0] * 7)), 0, ""
+    )
+
+    profiler.print_ranking([slow, failed, fast])
+
+    output = capsys.readouterr().out
+    assert output.index("1. fast") < output.index("2. slow")
+    assert "[Profile Breakdown]" in output
+    assert "Candidate failures" not in output
+    assert "failed" not in output
