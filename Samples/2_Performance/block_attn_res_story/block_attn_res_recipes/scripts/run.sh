@@ -11,10 +11,12 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-TARGET="${1:-block_attn_res_e2e}"
-if [[ $# -gt 0 ]]; then
-    shift
+TARGET="${1:-}"
+if [[ -z "${TARGET}" ]]; then
+    echo "Usage: bash run.sh <target> T N S D"
+    exit 1
 fi
+shift
 
 case "${TARGET}" in
     block_attn_res_prepare|block_attn_res_update|block_attn_res_e2e) ;;
