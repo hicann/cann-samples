@@ -91,14 +91,22 @@ transpose01_to_py_bool() {
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --target)
-            [[ -z "${2:-}" ]] && { echo "ERROR: --target needs a value"; exit 1; }
+            [[ -z "${2:-}" || "$2" == -* ]] && { echo "ERROR: --target needs a value"; exit 1; }
             TARGET="$2"
             TARGET_FROM_CLI=true
             shift 2
             ;;
         --mode)
-            [[ -z "${2:-}" ]] && { echo "ERROR: --mode needs a value (tt, tc or kc)"; exit 1; }
+            [[ -z "${2:-}" || "$2" == -* ]] && { echo "ERROR: --mode needs a value (tt, tc or kc)"; exit 1; }
             MODE="${2,,}"
+            case "$MODE" in
+                tt|tc|kc) ;;
+                *)
+                    echo "ERROR: --mode must be tt, tc or kc (got: ${MODE})"
+                    usage
+                    exit 1
+                    ;;
+            esac
             shift 2
             ;;
         --skip-build)
@@ -140,6 +148,13 @@ if [[ -z "$M" || -z "$K" || -z "$N" ]]; then
     usage
     exit 1
 fi
+for dim_val in "$M" "$K" "$N"; do
+    if [[ ! "$dim_val" =~ ^[0-9]+$ || "${#dim_val}" -gt 10 || "$((10#$dim_val))" -lt 1 || "$((10#$dim_val))" -gt 2147483647 ]]; then
+        echo "ERROR: m, k, n must be positive integers (1..2147483647), got m='$M' k='$K' n='$N'"
+        usage
+        exit 1
+    fi
+done
 
 if [[ -n "$TRANSA" && -z "$TRANSB" ]]; then
     echo "ERROR: transA/transB must be both provided or both omitted"

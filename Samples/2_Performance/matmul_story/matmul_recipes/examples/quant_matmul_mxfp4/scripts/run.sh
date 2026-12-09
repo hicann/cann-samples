@@ -77,7 +77,7 @@ normalize_transpose_flag() {
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --target)
-            [[ -z "${2:-}" ]] && { echo "ERROR: --target needs a value"; exit 1; }
+            [[ -z "${2:-}" || "$2" == -* ]] && { echo "ERROR: --target needs a value"; exit 1; }
             TARGET="$2"
             TARGET_FROM_CLI=true
             shift 2
@@ -121,6 +121,13 @@ if [[ -z "$M" || -z "$K" || -z "$N" ]]; then
     usage
     exit 1
 fi
+for dim_val in "$M" "$K" "$N"; do
+    if [[ ! "$dim_val" =~ ^[0-9]+$ || "${#dim_val}" -gt 10 || "$((10#$dim_val))" -lt 1 || "$((10#$dim_val))" -gt 2147483647 ]]; then
+        echo "ERROR: m, k, n must be positive integers (1..2147483647), got m='$M' k='$K' n='$N'"
+        usage
+        exit 1
+    fi
+done
 
 if [[ -n "$TRANSA" && -z "$TRANSB" ]]; then
     echo "ERROR: transA/transB must be both provided or both omitted"
