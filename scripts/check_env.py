@@ -156,20 +156,32 @@ def check_cann_env():
     return True
 
 
-def check_python_deps():
-    _logger.info(f"\n{INFO} Checking Python dependencies ...")
-    repo_root = Path(__file__).resolve().parent.parent
-    req_file = repo_root / "requirements.txt"
-    if not req_file.is_file():
-        _logger.warning(f"  {WARN} requirements.txt not found at {req_file}")
-        return False
+def _pip_available():
     try:
-        from packaging.requirements import InvalidRequirement, Requirement
-        from packaging.version import InvalidVersion
-    except ImportError:
-        _logger.info(f"  {FAIL} `packaging` is required to check dependency versions")
-        _logger.info(f"     -> Please run: pip3 install -r {req_file}")
+        pip_check = subprocess.run(
+            [sys.executable, "-m", "pip", "--version"],
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+        return pip_check.returncode == 0
+    except Exception:
         return False
+
+
+def _install_hint(req_file, pip_available):
+    if pip_available:
+        return f"     -> Please run: {sys.executable} -m pip install -r {req_file}"
+    return (
+        f"     -> Current interpreter {sys.executable} has no pip. Install pip for it first "
+        f"(e.g. python3 -m ensurepip or apt install python3-pip), then run: "
+        f"{sys.executable} -m pip install -r {req_file}"
+    )
+
+
+def _unmet_requirements(req_file):
+    from packaging.requirements import InvalidRequirement, Requirement
+    from packaging.version import InvalidVersion
 
     unmet = []
     for line in req_file.read_text(encoding="utf-8").splitlines():
@@ -186,11 +198,30 @@ def check_python_deps():
                 unmet.append(f"{line} (installed {installed})")
         except (InvalidRequirement, ImportError, InvalidVersion):
             unmet.append(line)
+    return unmet
+
+
+def check_python_deps():
+    _logger.info(f"\n{INFO} Checking Python dependencies ...")
+    repo_root = Path(__file__).resolve().parent.parent
+    req_file = repo_root / "requirements.txt"
+    if not req_file.is_file():
+        _logger.warning(f"  {WARN} requirements.txt not found at {req_file}")
+        return False
+    install_hint = _install_hint(req_file, _pip_available())
+    try:
+        # A missing `packaging` raises ImportError here; per-requirement
+        # ImportErrors are already handled inside the helper.
+        unmet = _unmet_requirements(req_file)
+    except ImportError:
+        _logger.info(f"  {FAIL} `packaging` is required to check dependency versions")
+        _logger.info(install_hint)
+        return False
     if unmet:
         _logger.info(
             f"  {FAIL} {len(unmet)} package requirement(s) unmet: {', '.join(unmet)}"
         )
-        _logger.info(f"     -> Please run: pip3 install -r {req_file}")
+        _logger.info(install_hint)
         return False
     _logger.info(
         f"  {PASS} All packages in requirements.txt are importable and satisfy version requirements"
@@ -208,9 +239,18 @@ def check_repo_deps():
         return False
     try:
         result = subprocess.run(
-            [str(Path(git_path).resolve()), "config", "--file", str(modules_file),
-             "--get-regexp", r"^submodule\..*\.path$"],
-            capture_output=True, text=True, encoding="utf-8", timeout=5,
+            [
+                str(Path(git_path).resolve()),
+                "config",
+                "--file",
+                str(modules_file),
+                "--get-regexp",
+                r"^submodule\..*\.path$",
+            ],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            timeout=5,
         )
     except (OSError, UnicodeError, subprocess.TimeoutExpired) as error:
         _logger.info(f"  {FAIL} Cannot read submodule paths: {error}")
