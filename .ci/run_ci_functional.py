@@ -55,7 +55,11 @@ def ensure_path_exists(path: Path, description: str) -> None:
 
 
 def run_command(
-    entry: dict[str, Any], phase: str, artifact_dir: Path | None, *, sequence: int | None = None
+    entry: dict[str, Any],
+    phase: str,
+    artifact_dir: Path | None,
+    *,
+    sequence: int | None = None,
 ) -> CommandResult:
     name = entry["name"]
     cmd = entry["cmd"]
@@ -133,6 +137,8 @@ def validate_pass_criteria(criteria: Any) -> list[str]:
             not isinstance(pattern, str) for pattern in patterns
         ):
             errors.append(f"pass_criteria.{key} must be a list of strings")
+        elif "" in patterns:
+            errors.append(f"pass_criteria.{key} must not contain empty strings")
     if "all_steps_exit_zero" in criteria and not isinstance(
         criteria["all_steps_exit_zero"], bool
     ):
@@ -149,7 +155,11 @@ def validate_pass_criteria(criteria: Any) -> list[str]:
         or criteria.get("all_steps_exit_zero") is True
         or any(
             criteria.get(key)
-            for key in ("stdout_contains", "stdout_not_contains", "final_stdout_contains")
+            for key in (
+                "stdout_contains",
+                "stdout_not_contains",
+                "final_stdout_contains",
+            )
         )
     )
     if not has_acceptance_condition:
@@ -265,7 +275,9 @@ def run_sample(sample: dict[str, Any], artifact_root: Path | None) -> dict[str, 
             names = Counter(entry["name"] for entry in entries)
             for index, entry in enumerate(entries, start=1):
                 sequence = index if names[entry["name"]] > 1 else None
-                result = run_command(entry, phase, sample_artifact_dir, sequence=sequence)
+                result = run_command(
+                    entry, phase, sample_artifact_dir, sequence=sequence
+                )
                 results.append(result)
                 if phase == "setup" and result.exit_code != 0:
                     raise RuntimeError(

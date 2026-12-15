@@ -36,6 +36,15 @@ def run_manifest(manifest):
 @pytest.mark.parametrize(
     ("criteria", "expected_exit", "message"),
     [
+        *[
+            ({key: patterns}, 1, f"{key} must not contain empty strings")
+            for key in (
+                "stdout_contains",
+                "stdout_not_contains",
+                "final_stdout_contains",
+            )
+            for patterns in ([""], ["PASS", ""])
+        ],
         ({"all_steps_exit_zer0": True}, 1, "unknown pass_criteria"),
         ({"all_steps_exit_zero": True}, 1, "exit code is 7"),
         ({"exit_code": 7}, 0, "[PASSED]"),
@@ -198,5 +207,7 @@ def test_pass_criteria_requires_an_acceptance_condition(tmp_path, criteria):
 
     assert result.returncode == 1, result.stderr
     assert "[FAILED] no_acceptance_condition" in result.stdout
-    assert "pass_criteria must contain at least one acceptance condition" in result.stdout
+    assert (
+        "pass_criteria must contain at least one acceptance condition" in result.stdout
+    )
     assert not marker.exists()
