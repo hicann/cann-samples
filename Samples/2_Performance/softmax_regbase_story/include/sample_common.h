@@ -167,7 +167,7 @@ template <int kStep>
 inline int RunSample(void (*launchKernel)(uint32_t, aclrtStream, uint8_t*, uint8_t*), const std::string& sampleName)
 {
     const char* devEnv = std::getenv("SAMPLE_DEVICE_ID");
-    SampleRuntime runtime{devEnv ? std::atoi(devEnv) : 7};
+    SampleRuntime runtime{devEnv ? std::atoi(devEnv) : 0};
     auto ret = InitAcl(runtime.deviceId, &runtime.stream);
     CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("Init acl failed. ERROR: %d\n", ret); return ret);
     ret = ExecuteSample(kStep, launchKernel, sampleName, runtime);
