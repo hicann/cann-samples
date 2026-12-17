@@ -298,6 +298,7 @@ python3 scripts/check_env.py
 ├── cmake                                    # 工程编译配置
 ├── scripts                                   # 环境检查等辅助脚本
 │   └── check_env.py                          # 构建前环境自检脚本
+├── docs                                     # 补充文档（含 pre-commit 使用指南）
 ├── tests                                    # 测试目录
 ├── .clang-format                            # 代码格式配置
 ├── CMakeLists.txt                           # 根 CMake 配置
