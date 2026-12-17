@@ -19,7 +19,7 @@
   <a href="#最新动态">🔥 最新动态</a> ·
   <a href="#环境部署">🛠️ 环境部署</a> ·
   <a href="#环境自检">✅ 环境自检</a> ·
-  <a href="#快速入门">🚀 快速入门</a> ·
+  <a href="#-快速入门">🚀 快速入门</a> ·
   <a href="#目录结构">📦 目录结构</a> ·
   <a href="https://gitcode.com/cann/cann-samples/issues">💬 社区讨论</a>
 </p>
@@ -43,7 +43,7 @@ npx skills add https://gitcode.com/cann/cann-samples.git --skill samples
 | 你是... | 推荐入口 | 预计耗时 |
 |---------|---------|:-------:|
 | 👋 NPU 算子初学者 | [入门样例](Samples/0_Introduction/README.md) → `add` / `matmul` 建立基本概念 | 30 min |
-| 🏗️ 自有环境部署 | [环境部署](#环境部署) → [环境自检](#环境自检) → [快速入门](#快速入门) 编译运行第一个样例 | 20 min |
+| 🏗️ 自有环境部署 | [环境部署](#环境部署) → [环境自检](#环境自检) → [快速入门](#-快速入门) 编译运行第一个样例 | 20 min |
 | 🧠 NPU 新特性掌握 | [特性列表](Samples/1_Features/README.md) → 探索芯片功能特性与优化方法 | 按需 |
 | 🚀 追求极致性能 | [样例列表](Samples/2_Performance/README.md) → 按算子类型查找调优实践 | 按需 |
 | 🔧 调试与性能分析 | [工具集](Samples/3_Utilities/README.md) → 使用辅助工具分析算子性能瓶颈 | 按需 |
@@ -165,7 +165,7 @@ python3 scripts/check_env.py
 
 ---
 
-## ⚡️快速入门
+## ⚡ 快速入门
 
 1. 配置项目
 
