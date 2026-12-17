@@ -90,9 +90,13 @@ git commit --no-verify -m "msg"
 
 ```bash
 git pc HEAD~x        # 最近x笔提交
-git pc <commit>^     # 某一笔提交
+# 仅选择某一笔提交相对第一父提交改动的文件，以前一笔提交为例
+commit=HEAD~1
+pre-commit run --from-ref "$commit^" --to-ref "$commit"
 ```
 
+> 上述范围用于选择文件，检查的是当前检出的内容。如需验证提交时的内容，请先在干净的工作区检出对应版本。
+>
 > 部分钩子会自动修复文件，修复后需重新 `git add` 并追加提交。
 
 ## 七、检查项说明
