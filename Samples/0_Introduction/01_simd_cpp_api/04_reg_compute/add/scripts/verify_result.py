@@ -28,7 +28,9 @@ def verify_result(output, golden):
     golden = np.fromfile(golden, dtype=np.float32).reshape(-1)
     print("output:", output[0:10], output[-10:])
     print("golden:", golden[0:10], golden[-10:])
-    different_element_results = np.isclose(output, golden, rtol=RELATIVE_TOL, atol=ABSOLUTE_TOL, equal_nan=True)
+    different_element_results = np.isclose(
+        output, golden, rtol=RELATIVE_TOL, atol=ABSOLUTE_TOL, equal_nan=True
+    )
     different_element_indexes = np.where(~different_element_results)[0]
     for index, real_index in enumerate(different_element_indexes):
         golden_data = golden[real_index]
@@ -46,6 +48,8 @@ def verify_result(output, golden):
             break
     error_ratio = float(different_element_indexes.size) / golden.size
     print("error ratio: %.4f, tolerance: %.4f" % (error_ratio, ERROR_TOL))
+    if not np.isfinite(output).all() or not np.isfinite(golden).all():
+        raise ValueError("Output and golden results must contain only finite values")
     return error_ratio <= ERROR_TOL
 
 

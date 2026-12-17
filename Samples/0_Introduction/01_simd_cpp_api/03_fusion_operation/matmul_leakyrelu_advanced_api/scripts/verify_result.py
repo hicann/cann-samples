@@ -4,7 +4,7 @@
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
 # THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
-# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY OR FITNESS FOR A PARTICULAR PURPOSE.
 # See LICENSE in the root of the software repository for the full text of the License.
 # ----------------------------------------------------------------------------------------------------------
 
@@ -16,46 +16,53 @@ import numpy as np
 RELATIVE_TOL = 1e-6
 ABSOLUTE_TOL = 1e-9
 ERROR_TOL = 1e-4
+MAX_MISMATCH_LOG = 100
 
 
-def verify_result(output, golden):
-    output_size = os.path.getsize(output)
-    golden_size = os.path.getsize(golden)
-    itemsize = np.dtype(np.float32).itemsize
-    if output_size == 0 or output_size != golden_size or output_size % itemsize != 0:
+def _load_float32_pair(output_path, golden_path):
+    elem_bytes = np.dtype(np.float32).itemsize
+    out_bytes = os.path.getsize(output_path)
+    ref_bytes = os.path.getsize(golden_path)
+    if out_bytes == 0 or out_bytes != ref_bytes or out_bytes % elem_bytes != 0:
         raise ValueError("result files must be nonempty, equal-sized and dtype-aligned")
-    output = np.fromfile(output, dtype=np.float32).reshape(-1)
-    golden = np.fromfile(golden, dtype=np.float32).reshape(-1)
-    different_element_results = np.isclose(output, golden, rtol=RELATIVE_TOL, atol=ABSOLUTE_TOL, equal_nan=True)
-    different_element_indexes = np.where(~different_element_results)[0]
-    for index, real_index in enumerate(different_element_indexes):
-        golden_data = golden[real_index]
-        output_data = output[real_index]
-        print(
-            "data index: %06d, expected: %-.9f, actual: %-.9f, rdiff: %-.6f"
-            % (
-                real_index,
-                golden_data,
-                output_data,
-                abs(output_data - golden_data) / golden_data,
-            )
-        )
-        if index == 100:
-            break
-    print("golden_data : ", golden)
-    print("output : ", output)
-    error_ratio = float(different_element_indexes.size) / golden.size
-    print("error ratio: %.4f, tolerance: %.4f" % (error_ratio, ERROR_TOL))
-    return error_ratio <= ERROR_TOL
+    actual = np.fromfile(output_path, dtype=np.float32).ravel()
+    expected = np.fromfile(golden_path, dtype=np.float32).ravel()
+    if not (np.isfinite(actual).all() and np.isfinite(expected).all()):
+        raise ValueError("Output and golden results must contain only finite values")
+    return actual, expected
+
+
+def verify_result(output_path, golden_path):
+    actual, expected = _load_float32_pair(output_path, golden_path)
+    close_mask = np.isclose(actual, expected, rtol=RELATIVE_TOL, atol=ABSOLUTE_TOL)
+    bad_positions = np.flatnonzero(~close_mask)
+
+    for pos in bad_positions[:MAX_MISMATCH_LOG]:
+        ref_val = float(expected[pos])
+        act_val = float(actual[pos])
+        rel_err = abs(act_val - ref_val) / abs(ref_val) if ref_val != 0.0 else float("inf")
+        print(f"mismatch at {pos:06d}: expected={ref_val:.9f}, actual={act_val:.9f}, rel_err={rel_err:.6f}")
+
+    mismatch_ratio = float(bad_positions.size) / float(expected.size)
+    print(f"checked {expected.size} elements, mismatch ratio={mismatch_ratio:.4f}, limit={ERROR_TOL:.4f}")
+    return mismatch_ratio <= ERROR_TOL
+
+
+def main(argv):
+    if len(argv) < 3:
+        print("Usage: verify_result.py <output_bin> <golden_bin>")
+        return 1
+    try:
+        passed = verify_result(argv[1], argv[2])
+    except Exception as exc:
+        print(exc)
+        return 1
+    if not passed:
+        print("[ERROR] result error")
+        return 1
+    print("test pass!")
+    return 0
 
 
 if __name__ == "__main__":
-    try:
-        res = verify_result(sys.argv[1], sys.argv[2])
-        if not res:
-            raise ValueError("[ERROR] result error")
-        else:
-            print("test pass!")
-    except Exception as e:
-        print(e)
-        sys.exit(1)
+    sys.exit(main(sys.argv))

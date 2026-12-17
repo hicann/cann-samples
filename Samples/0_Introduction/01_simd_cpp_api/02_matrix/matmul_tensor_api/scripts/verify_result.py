@@ -26,13 +26,17 @@ def verify_result(output, golden):
         raise ValueError("result files must be nonempty, equal-sized and dtype-aligned")
     output = np.fromfile(output, dtype=np.float16).reshape(-1)
     golden = np.fromfile(golden, dtype=np.float16).reshape(-1)
-    different_element_results = np.isclose(output, golden, rtol=RELATIVE_TOL, atol=ABSOLUTE_TOL, equal_nan=True)
+    different_element_results = np.isclose(
+        output, golden, rtol=RELATIVE_TOL, atol=ABSOLUTE_TOL, equal_nan=True
+    )
     different_element_indexes = np.where(~different_element_results)[0]
     for index, real_index in enumerate(different_element_indexes):
         golden_data = golden[real_index]
         output_data = output[real_index]
         rdiff = (
-            abs(output_data - golden_data) / abs(golden_data) if golden_data != 0 else abs(output_data - golden_data)
+            abs(output_data - golden_data) / abs(golden_data)
+            if golden_data != 0
+            else abs(output_data - golden_data)
         )
         print(
             "data index: %06d, expected: %-.9f, actual: %-.9f, rdiff: %-.6f"
@@ -44,6 +48,8 @@ def verify_result(output, golden):
     print("output : ", output)
     error_ratio = float(different_element_indexes.size) / golden.size
     print("error ratio: %.4f, tolerance: %.4f" % (error_ratio, ERROR_TOL))
+    if not np.isfinite(output).all() or not np.isfinite(golden).all():
+        raise ValueError("Output and golden results must contain only finite values")
     return error_ratio <= ERROR_TOL
 
 
