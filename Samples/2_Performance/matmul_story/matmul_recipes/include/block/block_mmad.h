@@ -18,9 +18,8 @@
 #include "kernel_utils/common_utils.h"
 
 namespace Block {
-template <
-    class DispatchPolicy_, class AType_, class LayoutA_, class BType_, class LayoutB_, class CType_, class LayoutC_,
-    class Enable = void>
+template <class DispatchPolicy_, class AType_, class LayoutA_, class BType_, class LayoutB_, class CType_,
+          class LayoutC_, class Enable = void>
 class BlockMmad {
     static_assert(!AscendC::Std::is_same_v<DispatchPolicy_, DispatchPolicy_>, "Should not be here!");
 };
@@ -36,3 +35,4 @@ class BlockMmad {
 #include "quant_matmul_hifp8_block_mmad_swat.h"
 #include "quant_matmul_hifp8_block_mmad_mix.h"
 #include "weight_quant_matmul_mxfp8fp4_block_mmad_swat.h"
+#include "quant_matmul_int8_perchannel_block_mmad_mix.h"

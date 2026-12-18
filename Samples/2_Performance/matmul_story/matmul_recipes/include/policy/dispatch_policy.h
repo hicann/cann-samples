@@ -59,6 +59,16 @@ struct MatmulWithScaleMix {
     static constexpr uint64_t fullLoadMode = FULL_LOAD_MODE_;
 };
 
+/**
+ * @brief Dispatch tag for the INT8 per-channel dequant MIX kernel: the AIC computes
+ *        INT8 A@B into an INT32 L0C and fixpipes it to the AIV UB, where the AIV
+ *        applies per-token x per-channel scales (no scale on the cube side).
+ */
+template <uint64_t FULL_LOAD_MODE_>
+struct MatmulInt8Mix {
+    static constexpr uint64_t fullLoadMode = FULL_LOAD_MODE_;
+};
+
 template <uint64_t L1_BUF_NUM_>
 struct WeightQuantMatmulMxfp8Fp4DispatchPolicy {
     using ScheduleType = KernelMixMmadWithScaleMx;
