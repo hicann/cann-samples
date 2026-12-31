@@ -28,17 +28,29 @@
         } \
     } while (0)
 
+template <typename... Guards>
+inline void ReleaseDeviceGuardsOnSyncFailure(bool syncOk, Guards&... guards)
+{
+    if (!syncOk) {
+        (guards.release(), ...);
+    }
+}
+
 inline int ParseTutorialDimension(const char* arg)
 {
-    const std::string value(arg);
+    const std::string value(arg != nullptr ? arg : "");
     if (value.empty() || value.find_first_not_of("0123456789") != std::string::npos) {
         throw std::invalid_argument("ERROR: m k n must be positive integers");
     }
-    const int parsed = std::stoi(value);
-    if (parsed <= 0) {
-        throw std::invalid_argument("ERROR: m k n must be positive");
+    try {
+        const int parsed = std::stoi(value);
+        if (parsed <= 0) {
+            throw std::invalid_argument("ERROR: m k n must be positive");
+        }
+        return parsed;
+    } catch (const std::out_of_range&) {
+        throw std::invalid_argument("ERROR: m k n must not exceed INT_MAX");
     }
-    return parsed;
 }
 
 inline void ParseTutorialDimensions(int argc, char* argv[], int& m, int& k, int& n)
