@@ -16,8 +16,13 @@
 #ifndef BW_COMMON_H
 #define BW_COMMON_H
 
+#include <cctype>
+#include <cerrno>
 #include <cstdint>
+#include <cstdlib>
 #include <iostream>
+#include <limits>
+#include <vector>
 #include "acl/acl.h"
 
 #define CHECK_ACL(call) \
@@ -55,6 +60,69 @@ inline bool ExceedsUbBudget(int64_t queBytes, int32_t bufNum, uint64_t queueNum,
         return true;
     }
     return static_cast<uint64_t>(queBytes) > ubSize / static_cast<uint64_t>(bufNum) / queueNum;
+}
+
+inline bool ParsePositiveInt64(const char* text, int64_t& value)
+{
+    if (text == nullptr || !std::isdigit(static_cast<unsigned char>(text[0]))) {
+        return false;
+    }
+    errno = 0;
+    char* end = nullptr;
+    long long parsed = std::strtoll(text, &end, 10);
+    if (errno == ERANGE || *end != '\0' || parsed <= 0) {
+        return false;
+    }
+    value = static_cast<int64_t>(parsed);
+    return true;
+}
+
+inline bool ParsePositiveInt32(const char* text, int32_t& value)
+{
+    int64_t parsed = 0;
+    if (!ParsePositiveInt64(text, parsed) || parsed > std::numeric_limits<int32_t>::max()) {
+        return false;
+    }
+    value = static_cast<int32_t>(parsed);
+    return true;
+}
+
+inline bool ParseCliArgs(int argc, char** argv, std::vector<int64_t>& queBytesList, std::vector<int32_t>& bufNumList)
+{
+    if (argc == 1) {
+        constexpr size_t n = sizeof(DEFAULT_QUE_BYTES_LIST) / sizeof(DEFAULT_QUE_BYTES_LIST[0]);
+        for (size_t i = 0; i < n; ++i) {
+            queBytesList.push_back(DEFAULT_QUE_BYTES_LIST[i]);
+            bufNumList.push_back(DEFAULT_BUFFER_NUM_LIST[i]);
+        }
+        return true;
+    }
+    if (argc == 3) {
+        int64_t queBytes = 0;
+        int32_t bufNum = 0;
+        if (!ParsePositiveInt64(argv[1], queBytes)) {
+            std::cerr << "无效的 queBytes 参数: " << argv[1] << "（须为正整数）" << std::endl;
+            return false;
+        }
+        if (!ParsePositiveInt32(argv[2], bufNum)) {
+            std::cerr << "无效的 bufNum 参数: " << argv[2] << "（须为 32 位正整数）" << std::endl;
+            return false;
+        }
+        queBytesList.push_back(queBytes);
+        bufNumList.push_back(bufNum);
+        return true;
+    }
+    std::cerr << "用法: " << argv[0] << " [queBytes bufNum]（两参数须同时给出，或都不给以扫默认列表）" << std::endl;
+    return false;
+}
+
+inline void CleanupAcl(aclrtStream stream)
+{
+    if (stream != nullptr) {
+        (void)aclrtDestroyStream(stream);
+    }
+    (void)aclrtResetDevice(0);
+    (void)aclFinalize();
 }
 
 #endif // BW_COMMON_H
